@@ -18,14 +18,22 @@
 
 ## 별점 기준
 
-본인이 체크한 의뢰 반영 항목, 설정 색, 화면 채움, 그림 밀도, 마감, 손님 성향으로 계산합니다. 그림의 내용이나 실력을 알아보는 기능은 없습니다.
+본인이 체크한 의뢰 반영 항목, 설정 색, 화면 채움, 그림 밀도, 마감, 손님 성향으로 계산합니다. 실력을 평가하는 기능은 없습니다.
+
+**그림 인식**(선택)을 켜면 인원, 머리색, 눈 색, 구도 등을 자동으로 확인해 줍니다. 틀릴 수 있어서 결과는 직접 고칠 수 있습니다. 처음 켤 때 약 120MB를 받으며, PC에서 쓰는 것을 권합니다.
 
 ## 기록과 그림
 
 - 올린 그림과 기록은 쓰는 사람의 브라우저에만 저장되고 서버로 보내지 않습니다.
 - 브라우저 데이터를 지우면 기록도 사라집니다. **정산** 화면의 "기록 옮기기"에서 저장 파일을 받아 둘 수 있습니다.
+- 그림 인식도 브라우저 안에서 돌아가므로 그림을 밖으로 보내지 않습니다. 모델은 Hugging Face에서, 실행 도구는 jsDelivr에서 받습니다.
 - 글꼴은 Google Fonts에서 불러옵니다.
 
 ## 직접 실행하기
 
 설치할 것이 없습니다. `index.html`을 내려받아 브라우저로 열면 됩니다.
+
+## 사용한 것
+
+- [WD SwinV2 Tagger v3](https://huggingface.co/SmilingWolf/wd-swinv2-tagger-v3) (SmilingWolf, Apache-2.0), [변환·압축판](https://huggingface.co/p1atdev/wd-swinv2-tagger-v3-hf) (p1atdev, Apache-2.0)
+- [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (Microsoft, MIT)

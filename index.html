@@ -111,6 +111,8 @@ input[type=number]{width:100%;min-height:44px;padding:10px 12px;border:1px solid
 .odds{background:var(--soft);border-radius:10px;padding:12px 14px}.odds li{font-size:15px}
 .app{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}.app .pic{aspect-ratio:4/3;border-radius:10px;overflow:hidden}
 .chk{display:grid;gap:2px;margin:14px 0}.chk label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.chk input{width:22px;height:22px;accent-color:var(--acc);flex:none}
+.chk small{display:block;font-size:14px;color:var(--sub)}.chk .ok{color:var(--ok)}
+.aib{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:14px 16px;margin-top:12px}.aib>div:first-child{flex:1 1 260px}.aib .bar{margin-top:8px}
 .quick{display:flex;gap:8px;overflow-x:auto;padding:3px;margin-bottom:8px}.quick button{flex:none;font-size:15px;font-weight:400}
 .mbox>.pic{display:block;height:170px;border-radius:12px;overflow:hidden}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:8;width:min(520px,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
@@ -273,6 +275,8 @@ function upgrade(s){
       if(s.v!==2)n.trades.forEach(a=>{a.minutes=daysOf(a)*1440;a.start=Date.now()});n.cur=n.trades[0]?.id??null}
     n.v=4;['active','offers','types','open','lastSpawn'].forEach(k=>delete n[k]);
   }
+  /* 예전 체크 항목을 나뉜 항목으로 옮긴다 */
+  n.trades.forEach(a=>{const c=a.chk;if(c?.chars){c.hair=c.eye=c.outfit=c.trait=true;delete c.chars}if(c?.style){c.face=c.paint=true;delete c.style}});
   return n;
 }
 const cur=()=>S.trades.find(t=>t.id===S.cur)||S.trades[0]||null;
@@ -288,13 +292,97 @@ function canvasOf(src,max){
   const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return c}
 const setPic=(id,src)=>new Promise(done=>{const im=new Image();
-  im.onload=()=>{pics.set(id,canvasOf(im,1280));status='';renderTrades();done()};
+  im.onload=()=>{pics.set(id,canvasOf(im,1280));seen.delete(id);status='';renderTrades();aiCheck(id);done()};
   im.onerror=()=>{status='이 파일은 열 수 없어요. PNG나 JPG로 저장해서 다시 올려 주세요.';renderTrades();done()};im.src=src});
 async function loadFile(f){const a=cur();if(!f||busy||!a||view!=='trades')return;const u=URL.createObjectURL(f);await setPic(a.id,u);URL.revokeObjectURL(u)}
 function addSample(f){
   if(!f)return;const u=URL.createObjectURL(f),im=new Image(),face=$('#pFace').value,paint=$('#pPaint').value;
   im.onload=()=>{S.folio.unshift({id:++S.seq,thumb:canvasOf(im,420).toDataURL('image/jpeg',.75),face,paint});URL.revokeObjectURL(u);save();renderPage()};
   im.onerror=()=>{URL.revokeObjectURL(u);toast('이 파일은 열 수 없어요. PNG나 JPG로 올려 주세요.')};im.src=u;
+}
+
+/* ---------- 그림 인식 (선택 기능) ----------
+   WD SwinV2 Tagger v3 (SmilingWolf, Apache-2.0)의 압축판을 브라우저 안에서 돌린다. 그림은 밖으로 보내지 않는다. */
+const AI={url:'https://huggingface.co/p1atdev/wd-swinv2-tagger-v3-hf/resolve/b09fdef86a3f9d4bf974ccaa5c87dcf846d3a2fd/model_quantized.onnx',size:105132082,
+  ort:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',cache:'commission-art-model'},AIKEY='commission-sim-ai';
+/* 태그 이름 → 모델 출력 번호. 위 주소의 버전에 맞춘 값이라 주소를 바꾸면 함께 바꿔야 한다 */
+const TAG={'solo':5,'no humans':307,'1girl':4,'2girls':38,'3girls':173,'4girls':354,'5girls':606,'6+girls':449,'1boy':25,'2boys':154,'3boys':539,'4boys':1021,'5boys':1686,'6+boys':1008,'full body':58,'upper body':59,'cowboy shot':88,'portrait':552,'close-up':794,'chibi':192,'outdoors':87,'indoors':134,
+  'monochrome':66,'greyscale':90,'lineart':2065,'sketch':262,'watercolor (medium)':1917,'traditional media':470,'realistic':1305,'photorealistic':7340,'retro artstyle':1542,'pink hair':65,'grey hair':67,'white hair':64,'black hair':21,'blonde hair':18,'blue hair':51,'aqua hair':343,'red hair':93,'brown hair':20,'purple hair':71,'green hair':115,
+  'long hair':6,'very long hair':42,'short hair':12,'very short hair':1634,'medium hair':138,'bob cut':454,'ponytail':73,'high ponytail':535,'side ponytail':237,'twintails':44,'braid':69,'twin braids':234,'single braid':317,'yellow eyes':62,'blue eyes':13,'red eyes':27,'green eyes':49,'purple eyes':54,'black eyes':202,'aqua eyes':242,
+  'suit':537,'formal':508,'black suit':2429,'hoodie':319,'red hoodie':4089,'kimono':176,'blue kimono':1284,'cape':200,'cloak':759,'green cape':3319,'green cloak':7099,'raincoat':3948,'yellow raincoat':6529,'dress':28,'purple dress':768,'armor':209,'school uniform':53,'serafuku':133,'jumpsuit':2446,'overalls':1523,'orange jumpsuit':7155,
+  'cat ears':155,'animal ears':34,'horns':104,'glasses':126,'round eyewear':970,'wings':107,'scar':398,'scar on face':734,'scar on cheek':1791,'hairclip':137,'hair ornament':23,'hairpin':1139,'scarf':199};
+const HAIRT={'분홍 머리':['pink hair'],은발:['grey hair','white hair'],흑발:['black hair'],금발:['blonde hair'],'푸른 머리':['blue hair','aqua hair'],'붉은 머리':['red hair'],'갈색 머리':['brown hair'],'연보라 머리':['purple hair'],'민트 머리':['green hair','aqua hair']};
+const EYET={금안:['yellow eyes'],벽안:['blue eyes','aqua eyes'],적안:['red eyes'],녹안:['green eyes'],자안:['purple eyes'],흑안:['black eyes']};
+const STYLET={장발:['long hair','very long hair'],단발:['short hair','bob cut','medium hair'],포니테일:['ponytail','high ponytail','side ponytail'],트윈테일:['twintails'],숏컷:['short hair','very short hair'],'땋은 머리':['braid','twin braids','single braid'],울프컷:['short hair','medium hair']};
+const OUTT={'검은 정장':['suit','black suit','formal'],'빨간 후드티':['hoodie','red hoodie'],'남색 기모노':['kimono','blue kimono'],'초록 망토':['cape','cloak','green cape','green cloak'],'노란 우비':['raincoat','yellow raincoat'],'보라 드레스':['dress','purple dress'],'은색 갑옷':['armor'],'하늘색 교복':['school uniform','serafuku'],'주황 작업복':['jumpsuit','overalls','orange jumpsuit']};
+const TRAITT={'고양이 귀':['cat ears','animal ears'],'작은 뿔':['horns'],'동그란 안경':['glasses','round eyewear'],'등에 날개':['wings'],'뺨에 흉터':['scar','scar on face','scar on cheek'],머리핀:['hairclip','hair ornament','hairpin'],목도리:['scarf']};
+const COMPT={두상:['portrait','close-up','upper body'],반신:['upper body','cowboy shot'],전신:['full body'],SD:['chibi']};
+const STYT={SD:['chibi'],레트로:['retro artstyle'],실사:['realistic','photorealistic'],선화:['lineart','sketch','monochrome'],흑백:['monochrome','greyscale'],수채:['watercolor (medium)','traditional media']};
+const aiOk=!window.claude&&'Worker'in window&&'WebAssembly'in window,seen=new Map(),ai={on:false,state:'',pct:0,note:'',w:null,jobs:new Map(),n:0};
+const aiSave=x=>{try{localStorage.setItem(AIKEY,JSON.stringify({on:ai.on,...x}))}catch(e){}};
+if(aiOk)try{const s=JSON.parse(localStorage.getItem(AIKEY));ai.on=!!s?.on;if(s?.prep){ai.on=false;ai.note='지난번에 모델을 준비하다가 멈춰서 꺼 두었어요. 이 기기에는 무거울 수 있어요.';aiSave()}}catch(e){}
+function aiWorker(A){
+  importScripts(A.ort+'ort.wasm.min.js');ort.env.wasm.wasmPaths=A.ort;ort.env.wasm.numThreads=1;let ready;
+  const load=async()=>{
+    let box=null,r=null;try{box=await caches.open(A.cache);r=await box.match(A.url)}catch(e){}
+    const hit=!!r;if(!r){r=await fetch(A.url);if(!r.ok)throw Error('http '+r.status)}
+    const buf=new Uint8Array(A.size),rd=r.body.getReader();let n=0,last=0;
+    for(;;){const{done,value}=await rd.read();if(done)break;if(n+value.length>A.size)throw Error('size');buf.set(value,n);n+=value.length;if(!hit&&n-last>2e6){last=n;postMessage({state:'down',pct:n/A.size*100})}}
+    if(n!==A.size){try{await box?.delete(A.url)}catch(e){}throw Error('size')}
+    if(!hit&&box)try{await box.put(A.url,new Response(buf))}catch(e){}
+    postMessage({state:'prep'});const s=await ort.InferenceSession.create(buf,{executionProviders:['wasm']});postMessage({state:'ready'});return s};
+  onmessage=async e=>{const{job,x}=e.data;try{
+    const s=await(ready??=load());if(!x)return;postMessage({state:'run'});
+    const o=await s.run({[s.inputNames[0]]:new ort.Tensor('float32',x,[1,3,448,448])}),d=Object.values(o)[0].data;let raw=false;for(const v of d)if(v<0||v>1){raw=true;break}
+    postMessage({job,p:raw?Float32Array.from(d,v=>1/(1+Math.exp(-v))):Float32Array.from(d)})}catch(err){ready=null;postMessage({job,err:String(err)})}};
+}
+function aiStart(){
+  if(ai.w)return;const u=URL.createObjectURL(new Blob([`(${aiWorker})(${JSON.stringify(AI)})`],{type:'text/javascript'}));
+  ai.w=new Worker(u);ai.state='prep';ai.pct=0;
+  const fail=()=>{ai.w?.terminate();ai.w=null;ai.jobs.clear();ai.state='err';aiSave();drawAi()};
+  ai.w.onerror=fail;
+  ai.w.onmessage=e=>{const m=e.data;URL.revokeObjectURL(u);if(m.err){fail();return}
+    if(m.state){ai.state=m.state;ai.pct=m.pct||0;if(m.state==='prep')aiSave({prep:1});if(m.state==='ready'){aiSave();ai.state=ai.jobs.size?'run':''}drawAi();return}
+    const j=ai.jobs.get(m.job);ai.jobs.delete(m.job);if(!ai.jobs.size)ai.state='';
+    const a=j&&S.trades.find(t=>t.id===j.id);if(a&&pics.get(j.id)===j.pic){const r=readArt(a,m.p,j.px);seen.set(a.id,r);a.chk??={};for(const k in r.rows)if(r.rows[k][0]==='ok')a.chk[k]=true;save()}
+    drawAi()};
+}
+function aiCheck(id){
+  const pic=pics.get(id);if(!aiOk||!ai.on||!pic)return;aiStart();
+  const c=document.createElement('canvas'),s=448,x=c.getContext('2d',{willReadFrequently:true}),k=s/Math.max(pic.width,pic.height),w=pic.width*k,h=pic.height*k;c.width=c.height=s;
+  x.fillStyle='#fff';x.fillRect(0,0,s,s);x.imageSmoothingQuality='high';x.drawImage(pic,(s-w)/2,(s-h)/2,w,h);
+  const px=x.getImageData(0,0,s,s).data,N=s*s,f=new Float32Array(3*N);for(let i=0;i<N;i++)for(let j=0;j<3;j++)f[j*N+i]=px[i*4+2-j]/127.5-1;
+  const job=++ai.n;ai.jobs.set(job,{id,pic,px});if(!ai.state)ai.state='run';ai.w.postMessage({job,x:f},[f.buffer]);drawAi();
+}
+function aiSwitch(on){ai.on=on;ai.note='';if(!on){ai.w?.terminate();ai.w=null;ai.jobs.clear();ai.state=''}aiSave();
+  if(on){const a=cur();if(a&&pics.get(a.id))aiCheck(a.id);else{aiStart();ai.w.postMessage({})}}drawAi();$(on?'#aiOff':'#aiOn')?.focus({preventScroll:true})}
+async function aiForget(){aiSwitch(false);try{await caches.delete(AI.cache);toast('받은 모델을 지웠어요.')}catch(e){}}
+/* 모델 결과를 체크 항목으로 바꾼다. 확신이 0.5보다 낮으면 자동으로 체크하지 않는다 */
+function readArt(a,p,px){
+  const g=t=>p[TAG[t]]||0,top=l=>Math.max(0,...(l||[]).map(g)),gray=GRAY.includes(a.paint),rows={},colors=[];
+  const has=(hex,min)=>{const q=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));let n=0;for(let i=0;i<px.length;i+=4)if((px[i]-q[0])**2+(px[i+1]-q[1])**2+(px[i+2]-q[2])**2<4900)n++;return n>px.length/4*min};
+  const put=(k,v,say)=>{rows[k]=v>=.5?['ok','자동으로 확인했어요']:[v>=.25?'maybe':'no',say||(v>=.25?'보이는 것 같지만 확실하지 않아요. 직접 확인해 주세요':'찾지 못했어요. 그렸다면 직접 체크해 주세요')]};
+  const many=s=>{let n=0;for(const[k,c]of [['1'+s,1],['2'+s+'s',2],['3'+s+'s',3],['4'+s+'s',4],['5'+s+'s',5],['6+'+s+'s',6]])if(g(k)>=.5)n=c;return n};
+  const cnt=g('solo')>=.5?1:many('girl')+many('boy');put('n',cnt===a.n?1:0,cnt?`${cnt}명으로 보여요`:'');
+  put('comp',top(COMPT[a.comp]));
+  const color=(map,list,min,tail)=>{let v=1,say='';for(const c of list){let x=top(map[c[0]]);if(x>=.25&&has(c[1],min))x=Math.max(x,.5);if(x>=.5)colors.push(c[0]);v=Math.min(v,x)}
+    if(v<.5&&a.n===1){const o=Object.keys(map).map(k=>[k,top(map[k])]).filter(k=>k[0]!==list[0][0]).sort((x,y)=>y[1]-x[1])[0];if(o[1]>=.6)say=o[0]+tail+' 보여요. 맞게 그렸다면 직접 체크해 주세요'}return[v,say]};
+  const[hv,hs]=gray?[1,'']:color(HAIRT,a.chars.map(c=>c.hair),.002,'로');
+  put('hair',Math.min(hv,...a.chars.map(c=>top(STYLET[c.style]))),hs||(hv>=.5&&!gray?'머리색은 맞아요. 머리 모양은 직접 확인해 주세요':''));
+  if(!gray)put('eye',...color(EYET,a.chars.map(c=>c.eye),.0008,'으로'));
+  put('outfit',Math.min(...a.chars.map(c=>top(OUTT[c.outfit[0]]))));
+  const tr=a.chars.filter(c=>TRAITT[c.trait]);if(tr.length)put('trait',Math.min(...tr.map(c=>top(TRAITT[c.trait]))));
+  if(STYT[a.face])put('face',top(STYT[a.face]));if(STYT[a.paint])put('paint',top(STYT[a.paint]));
+  if(a.bg)put('bg',top(['outdoors','indoors']));
+  return{rows,colors,none:g('no humans')>=.8&&g('solo')<.5};
+}
+function drawAi(){
+  const a=cur(),box=$('#ai'),list=$('#chk');if(!a||!box||!list)return;const p=pics.get(a.id),r=p&&seen.get(a.id),st=ai.state;
+  const say=st==='down'?`모델을 받는 중이에요. ${Math.round(ai.pct)}%`:st==='prep'?'모델을 준비하는 중이에요. 10초쯤 걸려요.':st==='run'?'그림을 살펴보는 중이에요.':st==='err'?'모델을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요. 직접 체크해서 제출할 수도 있어요.'
+    :r?.none?'그림에서 캐릭터를 찾지 못했어요. 맞는 파일인지 확인해 주세요.':r?'확인이 끝났어요. 틀린 항목은 아래에서 직접 고쳐 주세요.':'그림을 올리면 자동으로 확인해요.';
+  box.innerHTML=!aiOk?'':ai.on?`<div class="aib"><div><b>그림 인식 켜짐</b><p class="cap" role="status">${say}</p>${st==='down'?`<div class="bar"><i style="width:${ai.pct}%"></i></div>`:''}</div>${st==='err'&&p?'<button id="aiAgain">다시 시도</button>':''}<button id="aiOff">끄기</button><button id="aiDel">모델 지우기</button></div>`
+    :`<div class="aib"><div><b>그림 인식</b><p class="cap">인원, 머리색, 구도 등을 자동으로 확인해 줘요. 처음 한 번 약 120MB를 받아요. 그림은 이 브라우저 밖으로 나가지 않아요. PC에서 쓰는 걸 권해요.</p>${ai.note?`<p class="cap">${ai.note}</p>`:''}</div><button id="aiOn">켜기</button></div>`;
+  list.innerHTML=p?`<div class="chk"><h3>제출 전 확인</h3><p class="cap">체크한 만큼 후기에 반영돼요. ${r?'자동 확인은 틀릴 수 있으니 한 번 봐 주세요.':'의뢰와 맞게 그린 항목을 체크해 주세요.'}</p>${checks(a).map(([k,t])=>`<label><input type="checkbox" data-chk="${k}" id="chk-${k}"${a.chk?.[k]?' checked':''}><span>${esc(t)}${r?`<small class="${r.rows[k]?.[0]==='ok'?'ok':''}">${r.rows[k]?.[1]||'직접 확인해 주세요'}</small>`:''}</span></label>`).join('')}</div>`:'';
 }
 
 /* ---------- 지원과 선정 ---------- */
@@ -361,8 +449,10 @@ function decide(a){
 /* ---------- 평가: 본인 체크 + 색·채움·디테일 ---------- */
 function timing(a,el){const r=el/(a.minutes*60);
   return{r,tAdj:r<=.6?5:r<=1?0:-Math.min(40,(r-1)*60),say:r<=.6?'마감보다 훨씬 일찍 받음':r<=1?'마감 안에 받음':r<=1.5?'마감보다 늦게 받음':'마감보다 아주 많이 늦게 받음'}}
-const checks=a=>[['n',a.n>1?`${a.n}명을 모두 그렸어요`:'의뢰한 캐릭터를 그렸어요'],['comp',`${a.comp} 구도로 그렸어요`],['scene','요청한 장면이나 느낌을 담았어요'],['chars','머리, 눈, 의상, 특징을 설정대로 그렸어요'],
-  a.face&&['style',`${a.face}${a.paint===ANY?'':' · '+a.paint} 화풍으로 그렸어요`],a.bg&&['bg','배경을 그렸어요']].filter(Boolean);
+const checks=a=>{const gray=GRAY.includes(a.paint),all=f=>a.chars.map(f).join(' / '),tr=a.chars.filter(c=>c.trait!=='특징 없음').map(c=>c.trait);
+  return[['n',a.n>1?`${a.n}명을 모두 그렸어요`:'캐릭터 1명을 그렸어요'],['comp',`${a.comp} 구도로 그렸어요`],['scene','요청한 장면이나 느낌을 담았어요'],
+    ['hair',`머리: ${all(c=>gray?c.style:c.hair[0]+' '+c.style)}`],!gray&&['eye',`눈: ${all(c=>c.eye[0])}`],['outfit',`의상: ${all(c=>c.outfit[0])}`],tr.length&&['trait',`특징: ${tr.join(' / ')}`],
+    a.face&&['face',`${a.face} 그림체로 그렸어요`],a.face&&a.paint!==ANY&&['paint',`채색: ${a.paint}`],a.bg&&['bg','배경을 그렸어요']].filter(Boolean)};
 function judge(a){
   const c=canvasOf(pics.get(a.id),160),W=c.width,d=c.getContext('2d').getImageData(0,0,W,c.height).data,N=W*c.height,gray=GRAY.includes(a.paint);
   let ink=0,edge=0,vivid=0;const hits=a.req.map(()=>0),rgb=a.req.map(r=>[1,3,5].map(i=>parseInt(r[1].slice(i,i+2),16))),lum=i=>.3*d[i]+.59*d[i+1]+.11*d[i+2];
@@ -375,9 +465,9 @@ function judge(a){
   }
   const cov=Math.min(1,ink/N/(a.paint==='선화'?.04:.18))*100,det=Math.min(1,edge/N/.05)*100;
   const ls=checks(a),yes=ls.filter(x=>a.chk?.[x[0]]),no=ls.filter(x=>!a.chk?.[x[0]]).map(x=>x[0]),chk=yes.length/ls.length*100;
-  const miss=gray?[]:a.req.filter((_,i)=>hits[i]<=N*.002).map(x=>x[0]),col=gray?(vivid/N<.05?100:35):a.req.length?(1-miss.length/a.req.length)*100:100;
+  const known=seen.get(a.id)?.colors||[],miss=gray?[]:a.req.filter((r,i)=>hits[i]<=N*.002&&!known.includes(r[0])).map(x=>x[0]),col=gray?(vivid/N<.05?100:35):a.req.length?(1-miss.length/a.req.length)*100:100;
   const blank=edge/N<.003;let base=.45*chk+.25*col+.15*cov+.15*det;if(blank)base=Math.min(base,12);
-  return{base,blank,miss,no,gray,col,cov,rows:[['의뢰 반영 (직접 체크)',chk],[gray?'무채색 유지':'설정 색 반영',col],['화면 채움',cov],['그림 밀도',det]]};
+  return{base,blank,miss,no,gray,col,cov,rows:[['의뢰 반영 (체크한 항목)',chk],[gray?'무채색 유지':'설정 색 반영',col],['화면 채움',cov],['그림 밀도',det]]};
 }
 function settle(a,el,v){
   const t=timing(a,el),talk=a.rough?3:0,score=clamp(v.base+t.tAdj+a.tadj/2+talk);
@@ -388,12 +478,12 @@ function review(a,v,t,stars){
   if(v.blank)return'파일을 열어 봤는데 그림이 거의 안 보여요. 다른 파일을 보내신 것 같아서 환불받았어요.';
   const c=R(a.chars),o=[R({5:['받자마자 소리 질렀어요!','기대보다 훨씬 좋아요!','정말 마음에 쏙 들어요.'],4:['예쁘게 잘 받았습니다!','만족스러워요, 감사합니다.'],3:['무난하게 잘 받았어요.','잘 받았습니다.'],2:['조금 아쉬움이 남아요.','기대와는 좀 달랐어요.'],1:['많이 아쉬운 거래였어요.']}[stars])];
   const praise=[];
-  if(!v.no.includes('chars'))praise.push(`${c.name}의 ${c.style}${c.trait==='특징 없음'?'':', '+c.trait}까지 설정대로 챙겨 주셨어요.`,`${c.mood} 성격이 그림에서 느껴져요.`);
-  if(a.face&&!v.no.includes('style'))praise.push(`부탁드린 ${a.face} 느낌이 잘 살아 있어요.`);
+  if(!v.no.includes('hair')&&!v.no.includes('trait'))praise.push(`${c.name}의 ${c.style}${c.trait==='특징 없음'?'':', '+c.trait}까지 설정대로 챙겨 주셨어요.`,`${c.mood} 성격이 그림에서 느껴져요.`);
+  if(a.face&&!v.no.includes('face'))praise.push(`부탁드린 ${a.face} 느낌이 잘 살아 있어요.`);
   if(a.n>1&&!v.no.includes('n'))praise.push(`${a.n}명 모두 잘 나와서 볼 때마다 흐뭇해요.`);
   if(!v.gray&&a.req.length&&!v.miss.length)praise.push('키 컬러도 전부 맞춰 주셨네요.');
   if(stars>=3&&praise.length)o.push(R(praise));
-  const bad={n:'인원이 다 들어가지 않은 건 아쉬워요.',comp:`${a.comp} 구도를 부탁드렸는데 조금 달라요.`,scene:'요청한 장면과는 조금 달랐어요.',chars:'설정과 다른 부분이 있었어요.',style:'원했던 화풍과는 조금 달라요.',bg:'배경이 빠진 건 아쉬워요.'};
+  const bad={n:'인원이 다 들어가지 않은 건 아쉬워요.',comp:`${a.comp} 구도를 부탁드렸는데 조금 달라요.`,scene:'요청한 장면과는 조금 달랐어요.',hair:'머리가 설정과 조금 달랐어요.',eye:'눈 색이 설정과 달랐어요.',outfit:'의상이 설정과 달랐어요.',trait:'캐릭터 특징이 빠진 게 있었어요.',face:'원했던 그림체와는 조금 달라요.',paint:'부탁드린 채색 방식과는 달랐어요.',bg:'배경이 빠진 건 아쉬워요.'};
   if(v.no.length)o.push(bad[v.no[0]]);
   if(v.miss.length)o.push(`${v.miss.slice(0,2).join(', ')} 색은 잘 안 보였어요.`);
   if(v.gray&&v.col<50)o.push('무채색으로 부탁드렸는데 색이 들어가 있네요.');
@@ -435,7 +525,7 @@ function finish(a,ev,kind){
   S.points+=total;
   S.done.unshift({id:a.id,nick:a.nick,genre:a.genre,face:a.face,paint:a.paint,title:`${a.genre} · ${a.comp}${a.n>1?' '+a.n+'인':''}`,stars:ev.stars,text:ev.text,pay:ev.pay,tip:ev.tip,thumb,at:Date.now(),kind});
   S.ledger.unshift({at:Date.now(),nick:a.nick,label:kind==='ok'?(ev.tip?'커미션 대금 + 팁':'커미션 대금'):kind==='late'?'기간 초과 자동 취소':'작가 취소 (환불)',amt:total});
-  S.trades=S.trades.filter(t=>t!==a);S.cur=S.trades[0]?.id??null;pics.delete(a.id);drafts.delete(a.id);status='';save();return thumb;
+  S.trades=S.trades.filter(t=>t!==a);S.cur=S.trades[0]?.id??null;pics.delete(a.id);drafts.delete(a.id);seen.delete(a.id);status='';save();return thumb;
 }
 function submit(){
   const a=cur();if(!a||busy||!pics.get(a.id))return;
@@ -550,12 +640,12 @@ function renderTrades(){
    <form class="say" id="say"><input type="text" id="msg" maxlength="300" placeholder="손님에게 메시지 보내기" aria-label="메시지" value="${esc(drafts.get(a.id)||'')}" autocomplete="off"><button${dis}>보내기</button></form>
    <div class="quick">${TALK.map((t,i)=>`<button data-q="${i}"${dis}>${t}</button>`).join('')}</div>
    <div class="drop" id="drop">${p?'<img id="preview" alt="올린 그림 미리보기">':''}<div><h3>${p?'이 그림을 보낼까요?':'그린 그림 올리기'}</h3><p class="cap">${p?'러프로 보내면 손님이 중간 확인을 하고, 완성본으로 제출하면 거래가 끝나요.':'밖에서 그린 러프나 완성본을 고르거나, 끌어다 놓거나, 붙여넣으세요. PNG, JPG, WebP'}</p></div><button id="pick"${dis}>${p?'다른 그림 고르기':'파일 고르기'}</button></div>
-   ${p?`<div class="chk"><h3>제출 전 확인</h3><p class="cap">그림이 의뢰와 맞는지는 자동으로 알아보지 못해요. 직접 체크한 만큼 후기에 반영돼요.</p>${checks(a).map(([k,t])=>`<label><input type="checkbox" data-chk="${k}" id="chk-${k}"${a.chk?.[k]?' checked':''}>${esc(t)}</label>`).join('')}</div>`:''}
+   <div id="ai"></div><div id="chk"></div>
    <p class="status" role="status">${esc(status)}</p>
    <div class="row" style="margin-bottom:12px"><button id="rough"${p&&!busy?'':' disabled'}>러프로 보내기</button><button class="pri" id="submit"${p&&!busy?'':' disabled'}>완성본 제출</button></div>
    <button id="giveup"${dis}>거래 취소</button></div></div>`;
   if(p)$('#preview').src=p.toDataURL('image/jpeg',.9);
-  clock();chatEnd();
+  drawAi();clock();chatEnd();
 }
 function renderWallet(){
   $('#bal').innerHTML=`<div>보유 포인트<b class="big">${fmt(S.points)}P</b></div><div>진행 중인 거래 금액<b class="big">${fmt(S.trades.reduce((a,t)=>a+t.price,0))}P</b></div><div>완료한 거래<b class="big">${finished().length}건</b></div>`;
@@ -620,6 +710,7 @@ $('#trades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a
   else if(b.dataset.q)talk(TALK[b.dataset.q]);
   else if(b.id==='pick'){fileFor='trade';$('#file').click()}
   else if(b.id==='rough')talk('러프 확인 부탁드려요!',true);
+  else if(b.id==='aiOn')aiSwitch(true);else if(b.id==='aiOff')aiSwitch(false);else if(b.id==='aiDel')aiForget();else if(b.id==='aiAgain')aiCheck(a.id);
   else if(b.id==='submit'){if(checks(a).every(x=>a.chk?.[x[0]]))submit();else twice(b,'체크 안 한 항목이 있어요. 그래도 제출',submit)}
   else if(b.id==='giveup')twice(b,'한 번 더 누르면 취소',()=>cancelBy(a,'give'));
   else if(b.id==='copy')navigator.clipboard.writeText(`${a.nick} 님 의뢰\n${briefText(a)}\n마감: ${when(endOf(a))}`).then(()=>b.textContent='복사했어요',()=>b.textContent='복사할 수 없어요')};
