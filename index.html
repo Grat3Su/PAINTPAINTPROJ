@@ -388,7 +388,7 @@ function drawAi(){
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 const dur=s=>{s=Math.max(0,Math.floor(s));const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
   return d?`${d}일${h?` ${h}시간`:''}`:h?`${h}시간${m?` ${m}분`:''}`:m?`${m}분`:`${s}초`};
-/* 손님이 보는 기준. 값이 클수록 뽑힐 가능성이 높다 */
+/* 손님이 보는 기준. 화풍, 금액, 기간이 모두 맞으면 꼭 뽑히고, 아니면 값이 클수록 가능성이 높다 */
 function odds(p,ap){
   const w=works().find(x=>x.k===ap.sample),av=avgStars(),r=ap.price/p.hi,good=featOf(p).filter(f=>S.style.good.includes(f));
   const txt=ap.msg||'',cares=p.chars.some(c=>txt.includes(c.name)||txt.includes(c.outfit[0])||txt.includes(c.hair[0]));
@@ -402,7 +402,7 @@ function odds(p,ap){
     ['msg',cares?.06:txt.trim().length<10?-.05:0,'메시지에서 의뢰를 읽은 티가 나요','메시지가 너무 짧아요']];
   if(good.length)L.push(['good',.07,`자신 있는 분야예요 (${good.join(', ')})`,'']);
   const sum=L.reduce((a,x)=>a+x[1],.4)-cntOf(p)*.012;
-  return{p:clamp(sum,.04,.95),L};
+  const sure=okFace(p)&&okPaint(p)&&ap.price<=p.hi&&ap.days<=p.days;return{p:sure?1:clamp(sum,.04,.9),L,sure};
 }
 const BAD={face:p=>`저는 ${p.face} 쪽을 찾고 있어서요.`,paint:p=>`${p.paint} 작업을 주로 하시는 분으로 정했어요.`,price:()=>'예산이 조금 안 맞았어요.',days:()=>'더 빨리 해 주실 수 있는 분으로 정했어요.',
   rate:()=>'후기가 더 쌓인 작가님께 맡기기로 했어요.',sample:()=>'비슷한 샘플을 보여 주신 분으로 정했어요.',msg:()=>'의뢰 내용을 자세히 봐 주신 분으로 정했어요.'};
@@ -601,7 +601,7 @@ function detail(p){
 function drawOdds(){
   const p=S.posts.find(x=>x.id===ui.open);if(!p||!$('#odds'))return;
   const o=odds(p,ui.ap),g=o.L.filter(x=>x[1]>0),b=o.L.filter(x=>x[1]<0);
-  $('#odds').innerHTML=`<p><b>뽑힐 가능성 ${o.p>=.7?'높음':o.p>=.45?'보통':'낮음'}</b></p><ul>${b.map(x=>`<li>아쉬운 점: ${esc(x[3])}</li>`).join('')}${g.map(x=>`<li>좋은 점: ${esc(x[2])}</li>`).join('')}</ul>`;
+  $('#odds').innerHTML=`<p><b>${o.sure?'조건이 모두 맞아요. 지원하면 꼭 뽑혀요.':`뽑힐 가능성 ${o.p>=.7?'높음':o.p>=.45?'보통':'낮음'}`}</b></p>${o.sure?'':'<p class="cap">화풍이 맞고, 금액과 기간이 손님이 원하는 범위 안이면 꼭 뽑혀요.</p>'}<ul>${(o.sure?[]:b).map(x=>`<li>아쉬운 점: ${esc(x[3])}</li>`).join('')}${g.map(x=>`<li>좋은 점: ${esc(x[2])}</li>`).join('')}</ul>`;
   const r=room();$('#send').disabled=r<1;$('#send').textContent=r<1?'빈 슬롯이 없어요':'지원서 보내기';
 }
 function openPost(id){const p=S.posts.find(x=>x.id===id);if(!p)return;ui.open=id;
