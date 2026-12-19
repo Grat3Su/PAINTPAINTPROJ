@@ -92,6 +92,7 @@ details{margin:12px 0}summary{cursor:pointer;font-weight:600;min-height:44px;dis
 fieldset{border:0;margin:0 0 16px;padding:0}legend{font-weight:800;padding:0;margin-bottom:8px}legend .cap{font-weight:400;margin-left:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border-radius:22px;padding:0 15px}
 .chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.desc{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}.desc button{border-radius:12px;padding:8px 12px;text-align:left;line-height:1.35;word-break:keep-all}.desc small{display:block;font-size:13px;font-weight:400;color:var(--sub)}.desc button[aria-pressed=true] small{color:inherit}
 .note{background:var(--tint);border-radius:12px;padding:14px 16px;margin-bottom:20px;display:flex;gap:8px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .sect{scrollbar-width:thin;display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:14px}
 .sect button{flex:none;border:0;border-radius:0;background:none;padding:0 12px;color:var(--sub);border-bottom:3px solid transparent}
@@ -99,7 +100,7 @@ fieldset{border:0;margin:0 0 16px;padding:0}legend{font-weight:800;padding:0;mar
 .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.ctl select{margin-left:auto}
 .post{display:block;width:100%;padding:0;border:0;border-radius:12px;text-align:left;font-weight:400;background:none}
 .post:hover h3{text-decoration:underline}.post .pic,.work .pic{display:block;position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--soft)}
-.post h3{margin:10px 0 2px}.gray svg{filter:grayscale(1)}
+.post h3{margin:10px 0 2px}.gray svg{filter:grayscale(1)}.mono svg{filter:grayscale(1) sepia(1) hue-rotate(170deg) saturate(1.8)}
 .badge.fit{background:#dc2f69;color:#fff}.badge.r{left:auto;right:10px}
 .det{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:start;margin-top:12px}
 .det .pic{aspect-ratio:16/9;max-height:260px;width:100%;border-radius:14px;overflow:hidden;margin-bottom:16px}
@@ -184,45 +185,53 @@ const S_PAIR=['서로 등 맞대고 서 있는 구도','손 잡고 산책하는 
 const S_GROUP=['길드 단체 사진 느낌으로','졸업 사진처럼 나란히','파티 테이블에 둘러앉은 모습'];
 const S_SD=['다같이 콩콩 뛰는 느낌','붕어빵 먹는 장면','이모티콘처럼 귀엽게'];
 const USE=['개인 소장','SNS 프로필','방송 썸네일','생일 선물','커뮤니티 러닝용','굿즈 (개인 제작)'];
-const COMP={두상:[3000,2],SD:[4000,2],반신:[6000,3],전신:[9000,5]}; /* 기본가, 기본 일수 */
-const FACE=['애니풍','웹툰풍','반실사','실사','SD','동화풍','레트로'];
-const PAINT=['선화','흑백','셀채색','두꺼운 채색','수채','도트'];
+const COMP={두상:[3000,2],흉상:[4500,2],반신:[6000,3],전신:[9000,5]}; /* 기본가, 기본 일수 */
+/* 크레페에서 많이 쓰는 태그에 맞춘 이름. face는 등신, paint는 채색, tag는 골라도 되고 안 골라도 되는 추가 태그 */
+const FACE=['LD','MD','SD'];
+const PAINT=['낙서','선화','흑백','단색','풀채색','도트'];
+const TAGS=['애니풍','웹툰풍','반실사','실사','동화풍','레트로','셀채색','수채화','무테'];
+const DESC={LD:'실제에 가까운 긴 비율',MD:'LD와 SD의 중간',SD:'머리가 큰 2~3등신',낙서:'가볍게 그리고 밑색 정도만',선화:'색 없이 선으로만',흑백:'검정과 회색으로 명암까지',단색:'한 가지 색 계열로만',풀채색:'색과 명암을 모두 넣어 완성',도트:'네모난 픽셀을 찍어서',
+  애니풍:'TV 애니메이션 느낌',웹툰풍:'웹툰 컷 느낌',반실사:'만화 얼굴에 사실적인 명암',실사:'사진에 가깝게',동화풍:'그림책 느낌',레트로:'80~90년대 애니 느낌',셀채색:'그림자를 딱 잘라 칠하기',수채화:'물감이 번진 느낌',무테:'윤곽선 없이 색으로만',
+  두상:'목 위',흉상:'가슴 위',반신:'허리 위',전신:'머리부터 발끝까지'};
 const FEAT=['배경','다인','의상 디테일','액션','인외','메카','급한 마감'];
-const ANY='상관없음',GRAY=['선화','흑백'];
-const COST={반실사:1.2,실사:1.4,'두꺼운 채색':1.25,선화:.7,흑백:.8};
+const ANY='상관없음',GRAY=['선화','흑백'],MONO=[...GRAY,'단색']; /* MONO는 캐릭터 색을 지킬 수 없는 채색 */
+const COST={MD:.8,SD:.6,낙서:.5,선화:.7,흑백:.8,단색:.75,반실사:1.2,실사:1.4};
+/* 서로 어울리지 않는 태그는 글에 붙이지 않는다 */
+const pair=(t,f,p)=>!(f==='SD'&&['실사','반실사'].includes(t))&&!(['셀채색','수채화'].includes(t)&&!['풀채색',ANY].includes(p))&&!(t==='무테'&&p==='선화')&&!(p==='도트'&&t!=='레트로');
 const SECT={
-  '두상·프로필':()=>({comp:'두상',n:1,scene:R(S_HEAD),l:'프로필 두상'}),
+  '두상·흉상':()=>{const comp=R(['두상','흉상']);return{comp,n:1,scene:R(S_HEAD),l:'프로필 '+comp}},
   '반신':()=>({comp:'반신',n:1,scene:R(S_OC),bg:Math.random()<.25,l:'자캐 반신'}),
   '전신':()=>({comp:'전신',n:1,scene:R(S_OC),bg:Math.random()<.25,l:'자캐 전신'}),
-  'SD':()=>({comp:'SD',n:1,scene:R(S_SD.slice(1)),l:'SD 캐릭터'}),
-  '커플·단체':f=>Math.random()<.6?{comp:f==='SD'?'SD':R(['반신','전신']),n:2,scene:R(S_PAIR),l:'커플 그림'}:(n=>({comp:f==='SD'?'SD':'반신',n,scene:R(S_GROUP),l:n+'인 단체 그림'}))(ri(3,4)),
+  'SD':()=>({comp:'전신',n:1,scene:R(S_SD.slice(1)),l:'SD 캐릭터'}),
+  '커플·단체':f=>Math.random()<.6?{comp:f==='SD'?'전신':R(['반신','전신']),n:2,scene:R(S_PAIR),l:'커플 그림'}:(n=>({comp:f==='SD'?'전신':'반신',n,scene:R(S_GROUP),l:n+'인 단체 그림'}))(ri(3,4)),
   '캐릭터 디자인':()=>({comp:'전신',n:1,scene:'설명만 보고 새로 디자인해 주세요. 정면 전신이면 좋아요.',l:'캐릭터 디자인'}),
   '표지·일러스트':()=>{if(Math.random()<.5){const w=R(NOVEL);return{comp:'전신',n:ri(1,2),scene:w[0]+' — '+w[1],bg:true,cover:true,l:'웹소설 표지'}}
     return{comp:R(['반신','전신']),n:1,scene:R(ANIME),bg:Math.random()<.6,l:'장면 일러스트'}}
 };
 const SECTS=Object.keys(SECT),TALK=['색감은 어떻게 할까요?','포즈나 장면에 더 원하는 게 있나요?','표정은 어떤 느낌이 좋을까요?','배경도 필요할까요?','마감을 하루만 늘려도 될까요?'];
-const daysOf=o=>{const d=COMP[o.comp][1]+(o.n-1)+(o.bg?1:0)+(o.cover?2:0);return o.rush?Math.ceil(d/2):d};
+const daysOf=o=>{const d=(o.face==='SD'||o.comp==='SD'?2:COMP[o.comp][1])+(o.n-1)+(o.bg?1:0)+(o.cover?2:0);return Math.ceil(d/(o.rush?2:1)/(o.paint==='낙서'?2:1))};
 function makeChar(used){let nm;do nm=R(NAMES);while(used.has(nm));used.add(nm);
   return{name:nm,hair:R(HAIR),style:R(STYLE),eye:R(EYE),outfit:R(OUTFIT),trait:R(TRAIT),mood:R(MOOD)}}
-function featOf(p){return[p.bg&&'배경',p.n>1&&'다인',p.comp==='전신'&&'의상 디테일',/전투|검을|결승|헌터|앙숙/.test(p.scene)&&'액션',
+function featOf(p){return[p.bg&&'배경',p.n>1&&'다인',p.comp==='전신'&&p.face!=='SD'&&'의상 디테일',/전투|검을|결승|헌터|앙숙/.test(p.scene)&&'액션',
   p.chars.some(c=>['고양이 귀','작은 뿔','등에 날개'].includes(c.trait))&&'인외',/메카/.test(p.scene)&&'메카',p.rush&&'급한 마감'].filter(Boolean)}
 function rawPost(mine,want){
   const st=S.style,fs=(mine&&st.face.length?st.face:FACE).filter(f=>!want||can(f,want)),face=R(fs),paint=Math.random()<.12?ANY:R(mine&&st.paint.length?st.paint:PAINT);
-  const sect=want||R(SECTS.filter(s=>can(face,s))),o=SECT[sect](face);o.rush=Math.random()<.16;
+  const sect=want||R(SECTS.filter(s=>can(face,s))),o=SECT[sect](face);o.rush=Math.random()<.16;o.face=face;o.paint=paint;
+  const pool=(mine?st.tag:TAGS).filter(t=>pair(t,face,paint)),tags=pool.length&&Math.random()<.45?[R(pool)]:[];
   const used=new Set(),chars=Array.from({length:o.n},()=>makeChar(used)),req=[];
   const add=([nm,hex])=>{if(!req.some(r=>r[1]===hex))req.push([nm,hex])};
-  if(!GRAY.includes(paint))chars.forEach(c=>{add(c.hair);if(o.comp==='두상')add(c.eye);add(c.outfit)});
-  const t=R(TEMPER),base=(COMP[o.comp][0]*(1+.8*(o.n-1))+(o.bg?3000:0)+(o.cover?4000:0))*(COST[face]||1)*(COST[paint]||1)*(o.rush?1.35:1)*levelMul()*(.85+Math.random()*.3);
+  if(!MONO.includes(paint))chars.forEach(c=>{add(c.hair);if(['두상','흉상'].includes(o.comp))add(c.eye);add(c.outfit)});
+  const t=R(TEMPER),base=(COMP[o.comp][0]*(1+.8*(o.n-1))+(o.bg?3000:0)+(o.cover?4000:0))*(COST[face]||1)*(COST[paint]||1)*(COST[tags[0]]||1)*(o.rush?1.35:1)*levelMul()*(.85+Math.random()*.3);
   const rd=x=>Math.max(1000,Math.round(x/500)*500),now=Date.now();
-  const title=(o.rush?'급구! ':'')+R(face==='SD'?[`${o.l} 그려주실 분 구해요`,`${o.l} 맡아주실 작가님 찾아요`]:[`${o.l} 그려주실 분 구해요`,`${face} ${o.l} 구해요`,`${o.l} 맡아주실 작가님 찾아요`,`${face} 그림체로 ${o.l} 부탁드려요`]);
-  return{id:++S.seq,nick:nick(),temper:t[0],tadj:t[1],msg:t[2],genre:sect,title,face,paint,comp:o.comp,n:o.n,scene:o.scene,bg:!!o.bg,cover:!!o.cover,rush:o.rush,
+  const title=(o.rush?'급구! ':'')+R([`${o.l} 그려주실 분 구해요`,`${o.l} 맡아주실 작가님 찾아요`,...(paint===ANY?[]:[`${paint} ${o.l} 구해요`]),...tags.map(t=>`${t} 느낌으로 ${o.l} 부탁드려요`)]);
+  return{id:++S.seq,nick:nick(),temper:t[0],tadj:t[1],msg:t[2],genre:sect,title,face,paint,tags,comp:o.comp,n:o.n,scene:o.scene,bg:!!o.bg,cover:!!o.cover,rush:o.rush,
     chars,req:req.slice(0,5),lo:rd(base*.8),hi:rd(base*1.2),days:daysOf(o),use:R(USE),newbie:Math.random()<.25,cnt:ri(0,7),at:now-ri(1,180)*60000,until:now+ri(3,48)*3600000}
 }
 const can=(f,s)=>s==='커플·단체'||(f==='SD')===(s==='SD');
 function makePost(mine,want){let p;for(let i=0;i<15;i++){p=rawPost(mine,want);if(!mine||fits(p))break}return p}
 const hasStyle=()=>S.style.face.length&&S.style.paint.length;
-const okFace=p=>S.style.face.includes(p.face),okPaint=p=>p.paint===ANY||S.style.paint.includes(p.paint);
-const fits=p=>(!S.style.face.length||okFace(p))&&(!S.style.paint.length||okPaint(p))&&!featOf(p).some(f=>S.style.no.includes(f));
+const okFace=p=>S.style.face.includes(p.face),okPaint=p=>p.paint===ANY||S.style.paint.includes(p.paint),okTag=p=>(p.tags||[]).every(t=>S.style.tag.includes(t));
+const fits=p=>(!S.style.face.length||okFace(p))&&(!S.style.paint.length||okPaint(p))&&okTag(p)&&!featOf(p).some(f=>S.style.no.includes(f));
 /* 게시판을 30개로 유지하고, 그릴 수 있는 섹션마다 내 화풍에 맞는 글이 2개는 되게 한다 */
 function fill(){
   const now=Date.now();S.posts=S.posts.filter(p=>p.until>now||p.id===ui.open);
@@ -239,7 +248,7 @@ const charLine=c=>`${c.name}: ${c.hair[0]} ${c.style}, ${c.eye[0]}, ${c.outfit[0
 
 /* ---------- 그림 ---------- */
 function person(x,y,k,comp,h,o){
-  const b=comp==='반신'||comp==='두상'?`<path d="M-62 150Q-60 56 0 50Q60 56 62 150Z" fill="${o}"/><path d="M-14 46L0 70L14 46Z" fill="#f6cdb2"/>`
+  const b=['두상','흉상','반신'].includes(comp)?`<path d="M-62 150Q-60 56 0 50Q60 56 62 150Z" fill="${o}"/><path d="M-14 46L0 70L14 46Z" fill="#f6cdb2"/>`
    :comp==='SD'?`<path d="M-14 70h11v26h-11zM3 70h11v26h-11z" fill="#3a3340"/><path d="M-18 38H18L28 78H-28Z" fill="${o}"/>`
    :`<path d="M-16 120h13v72h-13zM3 120h13v72h-13z" fill="#3a3340"/><path d="M-26 46Q0 38 26 46L42 130H-42Z" fill="${o}"/><path d="M-26 48L-44 108M26 48L44 108" stroke="${o}" stroke-width="13" stroke-linecap="round"/>`;
   return`<g transform="translate(${x} ${y}) scale(${k})"><path d="M-50 4Q-52-52 0-52T50 4Q54 50 40 62Q0 40-40 62Q-54 50-50 4Z" fill="${h}"/>${b}
@@ -247,15 +256,15 @@ function person(x,y,k,comp,h,o){
   <g fill="#2c2433"><ellipse cx="-15" cy="13" rx="5" ry="8"/><ellipse cx="15" cy="13" rx="5" ry="8"/></g><g fill="#fff"><circle cx="-13" cy="9" r="2"/><circle cx="17" cy="9" r="2"/></g>
   <g fill="#ff9aa6" opacity=".7"><ellipse cx="-24" cy="26" rx="6" ry="3"/><ellipse cx="24" cy="26" rx="6" ry="3"/></g><path d="M-5 28Q0 33 5 28" stroke="#a24a52" stroke-width="2" fill="none" stroke-linecap="round"/></g>`}
 function cover({comp,n,c,cover:cv,hs,os}){
-  const k={두상:1.75,반신:n>1?1.05:1.3,전신:.86,SD:n>1?1:1.5}[comp]*(n>3?.8:1),y={두상:118,반신:n>1?112:104,전신:66,SD:n>1?110:96}[comp],gap=n>3?76:n>2?96:112;
+  const k={두상:1.75,흉상:1.5,반신:n>1?1.05:1.3,전신:.86,SD:n>1?1:1.5}[comp]*(n>3?.8:1),y={두상:118,흉상:110,반신:n>1?112:104,전신:66,SD:n>1?110:96}[comp],gap=n>3?76:n>2?96:112;
   return`<svg viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="240" fill="${c}"/><circle cx="${cv?236:160}" cy="${cv?62:124}" r="${cv?38:104}" fill="#fff" opacity="${cv?.9:.45}"/>${cv?'<path d="M0 190L46 150V120h22v34l40 30 60-44 54 40V130h24v48l74-24v86H0Z" fill="#251e47"/>':''}${Array.from({length:n},(_,i)=>person(160+(i-(n-1)/2)*gap,y,k,comp,hs[i],os[i])).join('')}</svg>`}
 const BGS=['#ffd9e4','#ffe7a8','#bfe6ff','#d9f2e3','#ffc9a3','#c9d4ff'];
-const postPic=(p,x='')=>`<span class="pic${GRAY.includes(p.paint)?' gray':''}" style="display:block">${cover({comp:p.comp,n:p.n,cover:p.cover,c:p.cover?'#3b3266':BGS[p.id%6],hs:p.chars.map(c=>c.hair[1]),os:p.chars.map(c=>c.outfit[1])})}${x}</span>`;
+const postPic=(p,x='')=>`<span class="pic${GRAY.includes(p.paint)?' gray':p.paint==='단색'?' mono':''}" style="display:block">${cover({comp:p.face==='SD'?'SD':p.comp,n:p.n,cover:p.cover,c:p.cover?'#3b3266':BGS[p.id%6],hs:p.chars.map(c=>c.hair[1]),os:p.chars.map(c=>c.outfit[1])})}${x}</span>`;
 const AVA=()=>`<div class="ava">${cover({comp:'두상',n:1,c:'#ffd9e4',hs:['#dc2f69'],os:['#3b3266']})}</div>`;
 
 /* ---------- 상태 ---------- */
 let S,ui={sect:'전체',mine:true,sort:'new',tab:'list',open:null,ap:null};
-const fresh=()=>({points:0,posts:[],applies:[],folio:[],trades:[],cur:null,done:[],ledger:[],seq:0,v:4,name:'새내기 작가',intro:'그리고 싶은 걸 정성껏 그려요. 편하게 연락 주세요!',style:{face:[],paint:[],good:[],no:[]}});
+const fresh=()=>({points:0,posts:[],applies:[],folio:[],trades:[],cur:null,done:[],ledger:[],seq:0,v:5,name:'새내기 작가',intro:'그리고 싶은 걸 정성껏 그려요. 편하게 연락 주세요!',style:{face:[],paint:[],tag:[],good:[],no:[]}});
 const finished=()=>S.done.filter(d=>d.kind==='ok');
 function levelMul(){return Math.min(1.6,1+finished().length*.03)}
 function avgStars(){const r=S.done.filter(d=>d.stars);return r.length?r.reduce((a,d)=>a+d.stars,0)/r.length:0}
@@ -266,16 +275,30 @@ function save(){
   for(let i=S.done.length-1;i>0;i--)if(S.done[i].thumb){S.done[i].thumb='';if(put())return}
 }
 const hello=o=>({f:'c',text:`안녕하세요, 작가님! 맡아 주셔서 감사해요. ${o.msg}`});
+/* v4까지 쓰던 화풍 이름을 새 이름으로 바꾼다. 그림체는 등신과 태그로, 채색은 채색과 태그로 나뉜다 */
+const OLDP={셀채색:['풀채색','셀채색'],'두꺼운 채색':['풀채색'],수채:['풀채색','수채화']};
+function newTerms(n){
+  const face=f=>f==='SD'?['SD']:TAGS.includes(f)?['LD',f]:[f],paint=p=>OLDP[p]||[p],arr=x=>Array.isArray(x)?x:[],uniq=l=>[...new Set(l.filter(Boolean))];
+  const fix=o=>{if(!o||typeof o!=='object')return;if(o.genre==='두상·프로필')o.genre='두상·흉상';
+    if(o.comp==='SD'){o.comp='전신';o.face='SD'}
+    if(!o.face)return;const f=face(o.face),p=paint(o.paint||ANY),c=o.chk;
+    o.face=f[0];o.paint=p[0];o.tags=uniq([f[1],p[1]]);
+    if(c&&o.tags.length)c.tag=!!((!f[1]||c.face)&&(!p[1]||c.paint))};
+  [n.posts,n.trades,n.folio,n.done].forEach(l=>arr(l).forEach(fix));arr(n.applies).forEach(a=>fix(a?.post));
+  const st=n.style||{},f=arr(st.face).map(face),p=arr(st.paint).map(paint);
+  n.style={face:uniq(f.map(x=>x[0])),paint:uniq(p.map(x=>x[0])),tag:uniq([...f,...p].map(x=>x[1])),good:arr(st.good),no:arr(st.no)};
+}
 /* 이전 버전 기록을 이어받는다 */
 function upgrade(s){
   const n=Object.assign(fresh(),s);
-  if(s&&s.v!==4){
+  if(s&&s.v!==4&&s.v!==5){
     if(s.v!==3){n.trades=s.active?[{...s.active,log:[{f:'s',text:'이전 버전에서 이어진 거래예요.'},hello(s.active)]}]:[];
       if(s.v!==2)n.trades.forEach(a=>{a.minutes=daysOf(a)*1440;a.start=Date.now()});n.cur=n.trades[0]?.id??null}
     n.v=4;['active','offers','types','open','lastSpawn'].forEach(k=>delete n[k]);
   }
   /* 예전 체크 항목을 나뉜 항목으로 옮긴다 */
   n.trades.forEach(a=>{const c=a.chk;if(c?.chars){c.hair=c.eye=c.outfit=c.trait=true;delete c.chars}if(c?.style){c.face=c.paint=true;delete c.style}});
+  if(n.v!==5){newTerms(n);n.v=5}
   return n;
 }
 const cur=()=>S.trades.find(t=>t.id===S.cur)||S.trades[0]||null;
@@ -315,8 +338,8 @@ const EYET={금안:['yellow eyes'],벽안:['blue eyes','aqua eyes'],적안:['red
 const STYLET={장발:['long hair','very long hair'],단발:['short hair','bob cut','medium hair'],포니테일:['ponytail','high ponytail','side ponytail'],트윈테일:['twintails'],숏컷:['short hair','very short hair'],'땋은 머리':['braid','twin braids','single braid'],울프컷:['short hair','medium hair']};
 const OUTT={'검은 정장':['suit','black suit','formal'],'빨간 후드티':['hoodie','red hoodie'],'남색 기모노':['kimono','blue kimono'],'초록 망토':['cape','cloak','green cape','green cloak'],'노란 우비':['raincoat','yellow raincoat'],'보라 드레스':['dress','purple dress'],'은색 갑옷':['armor'],'하늘색 교복':['school uniform','serafuku'],'주황 작업복':['jumpsuit','overalls','orange jumpsuit']};
 const TRAITT={'고양이 귀':['cat ears','animal ears'],'작은 뿔':['horns'],'동그란 안경':['glasses','round eyewear'],'등에 날개':['wings'],'뺨에 흉터':['scar','scar on face','scar on cheek'],머리핀:['hairclip','hair ornament','hairpin'],목도리:['scarf']};
-const COMPT={두상:['portrait','close-up','upper body'],반신:['upper body','cowboy shot'],전신:['full body'],SD:['chibi']};
-const STYT={SD:['chibi'],레트로:['retro artstyle'],실사:['realistic','photorealistic'],선화:['lineart','sketch','monochrome'],흑백:['monochrome','greyscale'],수채:['watercolor (medium)','traditional media']};
+const COMPT={두상:['portrait','close-up','upper body'],흉상:['portrait','upper body'],반신:['upper body','cowboy shot'],전신:['full body']};
+const STYT={레트로:['retro artstyle'],실사:['realistic','photorealistic'],선화:['lineart','sketch','monochrome'],흑백:['monochrome','greyscale'],단색:['monochrome'],수채화:['watercolor (medium)','traditional media']};
 const aiOk=!window.claude&&'Worker'in window&&'WebAssembly'in window,seen=new Map(),ai={on:false,state:'',pct:0,note:'',w:null,jobs:new Map(),n:0};
 const aiSave=x=>{try{localStorage.setItem(AIKEY,JSON.stringify({on:ai.on,...x}))}catch(e){}};
 if(aiOk)try{const s=JSON.parse(localStorage.getItem(AIKEY));ai.on=!!s?.on;if(s?.prep){ai.on=false;ai.note='지난번에 모델을 준비하다가 멈춰서 꺼 두었어요. 이 기기에는 무거울 수 있어요.';aiSave()}}catch(e){}
@@ -358,7 +381,7 @@ function aiSwitch(on){ai.on=on;ai.note='';if(!on){ai.w?.terminate();ai.w=null;ai
 async function aiForget(){aiSwitch(false);try{await caches.delete(AI.cache);toast('받은 모델을 지웠어요.')}catch(e){}}
 /* 모델 결과를 체크 항목으로 바꾼다. 확신이 0.5보다 낮으면 자동으로 체크하지 않는다 */
 function readArt(a,p,px){
-  const g=t=>p[TAG[t]]||0,top=l=>Math.max(0,...(l||[]).map(g)),gray=GRAY.includes(a.paint),rows={},colors=[];
+  const g=t=>p[TAG[t]]||0,top=l=>Math.max(0,...(l||[]).map(g)),gray=MONO.includes(a.paint),rows={},colors=[];
   const has=(hex,min)=>{const q=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));let n=0;for(let i=0;i<px.length;i+=4)if((px[i]-q[0])**2+(px[i+1]-q[1])**2+(px[i+2]-q[2])**2<4900)n++;return n>px.length/4*min};
   const put=(k,v,say)=>{rows[k]=v>=.5?['ok','자동으로 확인했어요']:[v>=.25?'maybe':'no',say||(v>=.25?'보이는 것 같지만 확실하지 않아요. 직접 확인해 주세요':'찾지 못했어요. 그렸다면 직접 체크해 주세요')]};
   const many=s=>{let n=0;for(const[k,c]of [['1'+s,1],['2'+s+'s',2],['3'+s+'s',3],['4'+s+'s',4],['5'+s+'s',5],['6+'+s+'s',6]])if(g(k)>=.5)n=c;return n};
@@ -371,7 +394,9 @@ function readArt(a,p,px){
   if(!gray)put('eye',...color(EYET,a.chars.map(c=>c.eye),.0008,'으로'));
   put('outfit',Math.min(...a.chars.map(c=>top(OUTT[c.outfit[0]]))));
   const tr=a.chars.filter(c=>TRAITT[c.trait]);if(tr.length)put('trait',Math.min(...tr.map(c=>top(TRAITT[c.trait]))));
-  if(STYT[a.face])put('face',top(STYT[a.face]));if(STYT[a.paint])put('paint',top(STYT[a.paint]));
+  if(a.face==='SD')put('face',g('chibi'));else if(a.face&&g('chibi')>=.5)put('face',0,'SD로 보여요. 맞게 그렸다면 직접 체크해 주세요');
+  if(STYT[a.paint])put('paint',top(STYT[a.paint]));
+  if(a.tags?.length&&a.tags.every(t=>STYT[t]))put('tag',Math.min(...a.tags.map(t=>top(STYT[t]))));
   if(a.bg)put('bg',top(['outdoors','indoors']));
   return{rows,colors,none:g('no humans')>=.8&&g('solo')<.5};
 }
@@ -393,18 +418,19 @@ function odds(p,ap){
   const w=works().find(x=>x.k===ap.sample),av=avgStars(),r=ap.price/p.hi,good=featOf(p).filter(f=>S.style.good.includes(f));
   const txt=ap.msg||'',cares=p.chars.some(c=>txt.includes(c.name)||txt.includes(c.outfit[0])||txt.includes(c.hair[0]));
   const L=[
-    ['face',okFace(p)?.2:-.28,`${p.face} 그림체가 내 화풍이에요`,`${p.face} 그림체는 내 화풍에 없어요`],
+    ['face',okFace(p)?.2:-.28,`${p.face} 작업이 가능해요`,`${p.face} 작업은 내 화풍에 없어요`],
     ['paint',p.paint===ANY?.04:okPaint(p)?.12:-.15,p.paint===ANY?'채색 방식은 상관없대요':`${p.paint} 작업이 가능해요`,`${p.paint} 작업은 내 화풍에 없어요`],
     ['price',r>1?-Math.min(.6,(r-1)*1.6+.05):ap.price<=p.lo?.1:.04,'예산 안의 금액이에요','예산보다 비싸요'],
     ['days',ap.days>p.days?-Math.min(.5,(ap.days/p.days-1)*.35+.05):ap.days<p.days?.07:.03,'원하는 기간에 맞아요','원하는 기간보다 길어요'],
     ['rate',av?(av-3.5)*.1:p.newbie?.1:-.08,av?'후기 평점이 좋아요':'신입을 환영하는 손님이에요',av?'후기 평점이 낮은 편이에요':'아직 후기가 없어요'],
-    ['sample',!w?-.07:w.face===p.face?.14:.04,w?.face===p.face?'같은 그림체의 샘플이 있어요':'샘플을 보여줘요','보여줄 샘플이 없어요'],
+    ['sample',!w?-.07:w.face===p.face?.14:.04,w?.face===p.face?`${p.face} 샘플이 있어요`:'샘플을 보여줘요','보여줄 샘플이 없어요'],
     ['msg',cares?.06:txt.trim().length<10?-.05:0,'메시지에서 의뢰를 읽은 티가 나요','메시지가 너무 짧아요']];
+  if(p.tags?.length)L.push(['tag',okTag(p)?.08:-.15,`${p.tags.join(', ')} 태그가 내 화풍이에요`,`${p.tags.filter(t=>!S.style.tag.includes(t)).join(', ')} 태그는 내 화풍에 없어요`]);
   if(good.length)L.push(['good',.07,`자신 있는 분야예요 (${good.join(', ')})`,'']);
   const sum=L.reduce((a,x)=>a+x[1],.4)-cntOf(p)*.012;
-  const sure=okFace(p)&&okPaint(p)&&ap.price<=p.hi&&ap.days<=p.days;return{p:sure?1:clamp(sum,.04,.9),L,sure};
+  const sure=okFace(p)&&okPaint(p)&&okTag(p)&&ap.price<=p.hi&&ap.days<=p.days;return{p:sure?1:clamp(sum,.04,.9),L,sure};
 }
-const BAD={face:p=>`저는 ${p.face} 쪽을 찾고 있어서요.`,paint:p=>`${p.paint} 작업을 주로 하시는 분으로 정했어요.`,price:()=>'예산이 조금 안 맞았어요.',days:()=>'더 빨리 해 주실 수 있는 분으로 정했어요.',
+const BAD={face:p=>`저는 ${p.face} 쪽을 찾고 있어서요.`,paint:p=>`${p.paint} 작업을 주로 하시는 분으로 정했어요.`,tag:p=>`${(p.tags||[]).join(', ')} 느낌을 주로 그리시는 분으로 정했어요.`,price:()=>'예산이 조금 안 맞았어요.',days:()=>'더 빨리 해 주실 수 있는 분으로 정했어요.',
   rate:()=>'후기가 더 쌓인 작가님께 맡기기로 했어요.',sample:()=>'비슷한 샘플을 보여 주신 분으로 정했어요.',msg:()=>'의뢰 내용을 자세히 봐 주신 분으로 정했어요.'};
 function apply(){
   const p=S.posts.find(x=>x.id===ui.open),ap=ui.ap;if(!p||!ap)return;
@@ -424,7 +450,7 @@ function decide(a){
     S.cur??=p.id;toast(`${p.nick} 님이 나를 선정했어요!`,'trades',p.id);
     renderTrades();renderWallet();renderPage();
   }else{a.state='no';a.why=a.bad?BAD[a.bad](p):R(['다른 작가님 그림이 더 취향이었어요. 다음에 또 봬요!','고민하다가 다른 분께 맡기기로 했어요. 지원 감사합니다!']);toast(`${p.nick} 님은 다른 작가를 골랐어요.`,'apps')}
-  a.post={id:p.id,nick:p.nick,title:p.title,comp:p.comp,n:p.n,cover:p.cover,paint:p.paint,chars:p.chars};
+  a.post={id:p.id,nick:p.nick,title:p.title,comp:p.comp,n:p.n,cover:p.cover,face:p.face,paint:p.paint,chars:p.chars};
   S.applies=[...waiting(),...S.applies.filter(x=>x.state!=='wait').slice(0,15)];save();renderTop();
   if(ui.tab==='apps')renderBoard();else if($('#odds'))drawOdds();
 }
@@ -432,25 +458,28 @@ function decide(a){
 /* ---------- 평가: 본인 체크 + 색·채움·디테일 ---------- */
 function timing(a,el){const r=el/(a.minutes*60);
   return{r,tAdj:r<=.6?5:r<=1?0:-Math.min(40,(r-1)*60),say:r<=.6?'마감보다 훨씬 일찍 받음':r<=1?'마감 안에 받음':r<=1.5?'마감보다 늦게 받음':'마감보다 아주 많이 늦게 받음'}}
-const checks=a=>{const gray=GRAY.includes(a.paint),all=f=>a.chars.map(f).join(' / '),tr=a.chars.filter(c=>c.trait!=='특징 없음').map(c=>c.trait);
+const checks=a=>{const gray=MONO.includes(a.paint),all=f=>a.chars.map(f).join(' / '),tr=a.chars.filter(c=>c.trait!=='특징 없음').map(c=>c.trait);
   return[['n',a.n>1?`${a.n}명을 모두 그렸어요`:'캐릭터 1명을 그렸어요'],['comp',`${a.comp} 구도로 그렸어요`],['scene','요청한 장면이나 느낌을 담았어요'],
     ['hair',`머리: ${all(c=>gray?c.style:c.hair[0]+' '+c.style)}`],!gray&&['eye',`눈: ${all(c=>c.eye[0])}`],['outfit',`의상: ${all(c=>c.outfit[0])}`],tr.length&&['trait',`특징: ${tr.join(' / ')}`],
-    a.face&&['face',`${a.face} 그림체로 그렸어요`],a.face&&a.paint!==ANY&&['paint',`채색: ${a.paint}`],a.bg&&['bg','배경을 그렸어요']].filter(Boolean)};
+    a.face&&['face',`${a.face} 비율로 그렸어요 (${DESC[a.face]})`],a.face&&a.paint!==ANY&&['paint',`채색: ${a.paint} (${DESC[a.paint]})`],a.tags?.length&&['tag',`느낌: ${a.tags.join(', ')}`],a.bg&&['bg','배경을 그렸어요']].filter(Boolean)};
 function judge(a){
-  const c=canvasOf(pics.get(a.id),160),W=c.width,d=c.getContext('2d').getImageData(0,0,W,c.height).data,N=W*c.height,gray=GRAY.includes(a.paint);
+  const c=canvasOf(pics.get(a.id),160),W=c.width,d=c.getContext('2d').getImageData(0,0,W,c.height).data,N=W*c.height,one=a.paint==='단색',gray=MONO.includes(a.paint),hue=Array(12).fill(0);
   let ink=0,edge=0,vivid=0;const hits=a.req.map(()=>0),rgb=a.req.map(r=>[1,3,5].map(i=>parseInt(r[1].slice(i,i+2),16))),lum=i=>.3*d[i]+.59*d[i+1]+.11*d[i+2];
   for(let i=0,k=0;i<d.length;i+=4,k++){
     const r=d[i],g=d[i+1],b=d[i+2];
     rgb.forEach((q,j)=>{if((r-q[0])**2+(g-q[1])**2+(b-q[2])**2<4900)hits[j]++});
     if((k+1)%W&&Math.abs(lum(i)-lum(i+4))>14||k+W<N&&Math.abs(lum(i)-lum(i+W*4))>14)edge++;
-    if(Math.max(r,g,b)-Math.min(r,g,b)>40)vivid++;
+    const mx=Math.max(r,g,b),df=mx-Math.min(r,g,b);
+    if(df>40){vivid++;if(one)hue[Math.floor(((mx===r?(g-b)/df:mx===g?2+(b-r)/df:4+(r-g)/df)+6)%6*2)]++}
     if(r<=238||g<=238||b<=238)ink++;
   }
-  const cov=Math.min(1,ink/N/(a.paint==='선화'?.04:.18))*100,det=Math.min(1,edge/N/.05)*100;
+  const cov=Math.min(1,ink/N/({선화:.04,낙서:.1}[a.paint]||.18))*100,det=Math.min(1,edge/N/.05)*100;
   const ls=checks(a),yes=ls.filter(x=>a.chk?.[x[0]]),no=ls.filter(x=>!a.chk?.[x[0]]).map(x=>x[0]),chk=yes.length/ls.length*100;
-  const known=seen.get(a.id)?.colors||[],miss=gray?[]:a.req.filter((r,i)=>hits[i]<=N*.002&&!known.includes(r[0])).map(x=>x[0]),col=gray?(vivid/N<.05?100:35):a.req.length?(1-miss.length/a.req.length)*100:100;
-  const blank=edge/N<.003;let base=.45*chk+.25*col+.15*cov+.15*det;if(blank)base=Math.min(base,12);
-  return{base,blank,miss,no,gray,col,cov,rows:[['의뢰 반영 (체크한 항목)',chk],[gray?'무채색 유지':'설정 색 반영',col],['화면 채움',cov],['그림 밀도',det]]};
+  const known=seen.get(a.id)?.colors||[],miss=gray?[]:a.req.filter((r,i)=>hits[i]<=N*.002&&!known.includes(r[0])).map(x=>x[0]),/* 단색은 색이 있는 부분이 이웃한 세 칸(90도) 안에 모였는지 본다 */
+    same=Math.max(...hue.map((v,i)=>v+hue[(i+1)%12]+hue[(i+11)%12]))/(vivid||1),
+    col=one?(vivid/N<.02||same>=.85?100:same>=.65?60:35):gray?(vivid/N<.05?100:35):a.req.length?(1-miss.length/a.req.length)*100:100;
+  const blank=edge/N<.003;let base=.45*chk+.25*col+.15*cov+.15*det;if(gray&&col<50)base=Math.min(base,64);if(blank)base=Math.min(base,12); /* 색을 잘못 쓰면 별 3개까지 */
+  return{base,blank,miss,no,gray,col,cov,rows:[['의뢰 반영 (체크한 항목)',chk],[one?'한 가지 색 유지':gray?'무채색 유지':'설정 색 반영',col],['화면 채움',cov],['그림 밀도',det]]};
 }
 function settle(a,el,v){
   const t=timing(a,el),talk=a.rough?3:0,score=clamp(v.base+t.tAdj+a.tadj/2+talk);
@@ -462,14 +491,15 @@ function review(a,v,t,stars){
   const c=R(a.chars),o=[R({5:['받자마자 소리 질렀어요!','기대보다 훨씬 좋아요!','정말 마음에 쏙 들어요.'],4:['예쁘게 잘 받았습니다!','만족스러워요, 감사합니다.'],3:['무난하게 잘 받았어요.','잘 받았습니다.'],2:['조금 아쉬움이 남아요.','기대와는 좀 달랐어요.'],1:['많이 아쉬운 거래였어요.']}[stars])];
   const praise=[];
   if(!v.no.includes('hair')&&!v.no.includes('trait'))praise.push(`${c.name}의 ${c.style}${c.trait==='특징 없음'?'':', '+c.trait}까지 설정대로 챙겨 주셨어요.`,`${c.mood} 성격이 그림에서 느껴져요.`);
-  if(a.face&&!v.no.includes('face'))praise.push(`부탁드린 ${a.face} 느낌이 잘 살아 있어요.`);
+  if(a.face&&!v.no.includes('face'))praise.push(`${a.face} 비율도 딱 원하던 느낌이에요.`);
+  if(a.tags?.length&&!v.no.includes('tag'))praise.push(`부탁드린 ${a.tags[0]} 느낌이 잘 살아 있어요.`);
   if(a.n>1&&!v.no.includes('n'))praise.push(`${a.n}명 모두 잘 나와서 볼 때마다 흐뭇해요.`);
   if(!v.gray&&a.req.length&&!v.miss.length)praise.push('키 컬러도 전부 맞춰 주셨네요.');
   if(stars>=3&&praise.length)o.push(R(praise));
-  const bad={n:'인원이 다 들어가지 않은 건 아쉬워요.',comp:`${a.comp} 구도를 부탁드렸는데 조금 달라요.`,scene:'요청한 장면과는 조금 달랐어요.',hair:'머리가 설정과 조금 달랐어요.',eye:'눈 색이 설정과 달랐어요.',outfit:'의상이 설정과 달랐어요.',trait:'캐릭터 특징이 빠진 게 있었어요.',face:'원했던 그림체와는 조금 달라요.',paint:'부탁드린 채색 방식과는 달랐어요.',bg:'배경이 빠진 건 아쉬워요.'};
+  const bad={n:'인원이 다 들어가지 않은 건 아쉬워요.',comp:`${a.comp} 구도를 부탁드렸는데 조금 달라요.`,scene:'요청한 장면과는 조금 달랐어요.',hair:'머리가 설정과 조금 달랐어요.',eye:'눈 색이 설정과 달랐어요.',outfit:'의상이 설정과 달랐어요.',trait:'캐릭터 특징이 빠진 게 있었어요.',face:`${a.face} 비율로 부탁드렸는데 조금 달라요.`,tag:`${a.tags?.[0]} 느낌은 조금 덜했어요.`,paint:'부탁드린 채색 방식과는 달랐어요.',bg:'배경이 빠진 건 아쉬워요.'};
   if(v.no.length)o.push(bad[v.no[0]]);
   if(v.miss.length)o.push(`${v.miss.slice(0,2).join(', ')} 색은 잘 안 보였어요.`);
-  if(v.gray&&v.col<50)o.push('무채색으로 부탁드렸는데 색이 들어가 있네요.');
+  if(v.gray&&v.col<50)o.push(a.paint==='단색'?'단색으로 부탁드렸는데 여러 색이 들어가 있네요.':'무채색으로 부탁드렸는데 색이 들어가 있네요.');
   if(v.cov<50)o.push('화면이 조금 비어 보여요.');
   o.push(t.r<=.6?R(['마감보다 훨씬 빨리 주셔서 놀랐어요.','작업 속도도 빠르세요!']):t.r<=1?R(['마감도 잘 지켜 주셨어요.','약속한 날짜에 잘 받았습니다.']):'마감보다 늦게 받은 점은 아쉬워요.');
   if(a.rough&&stars>=3)o.push('중간에 러프를 보여 주셔서 안심됐어요.');
@@ -484,8 +514,8 @@ function reply(a,t){
     if(a.ext)return'기간은 이미 한 번 늘려 드려서 더는 어려울 것 같아요.';
     if(Math.random()<{관대함:1,보통:.6,깐깐함:.25}[a.temper]){a.ext=1;a.minutes+=1440;return'네, 하루 정도는 괜찮아요! 대신 잘 부탁드려요.'}
     a.ext=1;return'죄송하지만 쓸 날이 정해져 있어서 원래 날짜에 받고 싶어요.'}
-  if(/화풍|그림체|채색/.test(t))return a.face?`글에 적은 것처럼 ${a.face}${a.paint===ANY?'이면 채색은 편한 방식으로 해 주세요!':', '+a.paint+' 느낌이면 좋겠어요.'}`:'작가님 원래 스타일대로 부탁드려요!';
-  if(/색|컬러|톤/.test(t))return a.req.length?`${a.req.slice(0,2).map(r=>r[0]).join(', ')} 색이 잘 보이는 게 제일 중요해요. ${soft?'나머지는 어울리게 해 주세요!':'적어 둔 색상 코드에 맞춰 주세요.'}`:'색 없이 명암만으로 충분해요!';
+  if(/화풍|그림체|채색|등신|비율/.test(t))return a.face?`${a.face} 비율로 부탁드려요. ${a.paint===ANY?'채색은 편한 방식으로 해 주세요!':`채색은 ${a.paint} 쪽이면 좋겠어요.`}${a.tags?.length?` ${a.tags[0]} 느낌이면 더 좋고요!`:''}`:'작가님 원래 스타일대로 부탁드려요!';
+  if(/색|컬러|톤/.test(t))return a.req.length?`${a.req.slice(0,2).map(r=>r[0]).join(', ')} 색이 잘 보이는 게 제일 중요해요. ${soft?'나머지는 어울리게 해 주세요!':'적어 둔 색상 코드에 맞춰 주세요.'}`:a.paint==='단색'?'한 가지 색으로만 칠해 주세요. 어떤 색일지는 작가님께 맡길게요!':a.paint==='선화'?'색 없이 선만으로 충분해요!':'색 없이 명암만으로 충분해요!';
   if(/표정|성격|눈빛/.test(t))return`${c.name}: ${c.mood} 성격이라 그 느낌이 표정에 보이면 좋겠어요.`;
   if(/배경/.test(t))return a.bg?'네, 배경도 같이 부탁드려요. 장면이 어딘지 알아볼 정도면 돼요.':'배경은 없어도 괜찮아요. 단색이나 간단한 무늬도 좋아요!';
   if(/포즈|구도|자세|장면|원하는/.test(t))return`“${a.scene}” 이 느낌만 살려 주시면 ${soft?'포즈는 자유롭게 하셔도 돼요!':a.comp+' 구도 안에서 정해 주세요.'}`;
@@ -506,7 +536,7 @@ function talk(text,rough){
 function finish(a,ev,kind){
   const p=pics.get(a.id),thumb=kind==='ok'?canvasOf(p,560).toDataURL('image/jpeg',.8):'',total=ev.pay+ev.tip;
   S.points+=total;
-  S.done.unshift({id:a.id,nick:a.nick,genre:a.genre,face:a.face,paint:a.paint,title:`${a.genre} · ${a.comp}${a.n>1?' '+a.n+'인':''}`,stars:ev.stars,text:ev.text,pay:ev.pay,tip:ev.tip,thumb,at:Date.now(),kind});
+  S.done.unshift({id:a.id,nick:a.nick,genre:a.genre,face:a.face,paint:a.paint,tags:a.tags||[],title:`${a.genre} · ${a.comp}${a.n>1?' '+a.n+'인':''}`,stars:ev.stars,text:ev.text,pay:ev.pay,tip:ev.tip,thumb,at:Date.now(),kind});
   S.ledger.unshift({at:Date.now(),nick:a.nick,label:kind==='ok'?(ev.tip?'커미션 대금 + 팁':'커미션 대금'):kind==='late'?'기간 초과 자동 취소':'작가 취소 (환불)',amt:total});
   S.trades=S.trades.filter(t=>t!==a);S.cur=S.trades[0]?.id??null;pics.delete(a.id);drafts.delete(a.id);seen.delete(a.id);status='';save();return thumb;
 }
@@ -546,9 +576,10 @@ function go(v){view=VIEWS.includes(v)?v:'page';VIEWS.forEach(x=>$('#v-'+x).hidde
 const starStr=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const when=t=>new Date(t).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
 const tagsOf=o=>`<span class="tag">${o.temper}</span>${o.rush?'<span class="tag hot">빠른 마감</span>':''}`;
-const sheet=o=>`<dl>${[o.face&&['원하는 화풍',`${o.face} · 채색 ${o.paint}`],['그림 종류',`${esc(o.genre)} · ${o.comp} ${o.n}인${o.bg?' · 배경 포함':''}${o.cover?' · 세로 구도 추천':''}`],['원하는 장면',esc(o.scene)],['캐릭터',o.chars.map(c=>esc(charLine(c))).join('<br>')],
+const term=x=>`${esc(x)}${DESC[x]?` <span class="cap">${DESC[x]}</span>`:''}`;
+const sheet=o=>`<dl>${[o.face&&['등신',term(o.face)],o.face&&['채색',o.paint===ANY?'작가님 편한 방식으로':term(o.paint)],o.tags?.length&&['느낌',o.tags.map(term).join('<br>')],['구도',term(o.comp)],['그림 종류',`${esc(o.genre)} · ${o.n}인${o.bg?' · 배경 포함':''}${o.cover?' · 세로 구도 추천':''}`],['원하는 장면',esc(o.scene)],['캐릭터',o.chars.map(c=>esc(charLine(c))).join('<br>')],
   o.req.length&&['키 컬러',`<div class="key">${o.req.map(r=>`<span style="--c:${r[1]}">${esc(r[0])} ${r[1]}</span>`).join('')}</div>`],['사용 목적',esc(o.use||'개인 소장')],['남긴 말',esc(o.msg)]].filter(Boolean).map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl>`;
-const briefText=a=>[`[${a.genre}] ${a.comp} ${a.n}인`,a.face?`화풍: ${a.face} / 채색 ${a.paint}`:'',`요청: ${a.scene}`,...a.chars.map(charLine),a.bg?'배경 포함':'배경 없어도 됨',a.req.length?`키 컬러: ${a.req.map(r=>r[0]+' '+r[1]).join(', ')}`:''].filter(Boolean).join('\n');
+const briefText=a=>[`[${a.genre}] ${a.comp} ${a.n}인`,a.face?`화풍: ${[a.face,a.paint===ANY?'채색 자유':a.paint,...(a.tags||[])].join(' / ')}`:'',`요청: ${a.scene}`,...a.chars.map(charLine),a.bg?'배경 포함':'배경 없어도 됨',a.req.length?`키 컬러: ${a.req.map(r=>r[0]+' '+r[1]).join(', ')}`:''].filter(Boolean).join('\n');
 function renderTop(){$('#hpts').textContent=fmt(S.points)+'P';$('#nReq').textContent=waiting().length||'';$('#nTr').textContent=S.trades.length||''}
 const opts=(l,v)=>l.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('');
 function renderPage(){
@@ -556,11 +587,11 @@ function renderPage(){
   if(!editing)$('#prof').innerHTML=`${AVA()}
    <div><h2>${esc(S.name)}</h2><p>${esc(S.intro)}</p><div class="nums"><span>${lv}</span><span>평점 <b>${av?av.toFixed(1):'없음'}</b></span><span>완료 <b>${n}</b></span><span>슬롯 <b>${S.trades.length}/${SLOTS}</b></span></div></div>
    <div class="pbtn"><button class="pri" id="toBoard">구해요 보러 가기</button><button id="edit">프로필 수정</button></div>`;
-  $('#style').innerHTML=(hasStyle()?'':'<p class="note">그림체와 채색을 하나씩 이상 골라 주세요. 그러면 구해요에 맞는 글이 먼저 보여요.</p>')
-   +[['face','그림체','여러 개 가능',FACE],['paint','채색','여러 개 가능',PAINT],['good','자신 있는 것','뽑힐 가능성이 올라가요',FEAT],['no','안 받는 것','내 화풍 목록에서 숨겨요',FEAT]].map(([k,t,c,l])=>
-   `<fieldset><legend>${t}<span class="cap">${c}</span></legend><div class="chips">${l.map(x=>`<button data-st="${k}" data-x="${x}" aria-pressed="${S.style[k].includes(x)}">${x}</button>`).join('')}</div></fieldset>`).join('');
+  $('#style').innerHTML=(hasStyle()?'':'<p class="note">등신과 채색을 하나씩 이상 골라 주세요. 그러면 구해요에 맞는 글이 먼저 보여요.</p>')
+   +[['face','등신','캐릭터 비율이에요. 여러 개 가능',FACE],['paint','채색','여러 개 가능',PAINT],['tag','추가 태그','안 골라도 돼요. 고르면 그런 느낌의 의뢰도 보여요',TAGS],['good','자신 있는 것','뽑힐 가능성이 올라가요',FEAT],['no','안 받는 것','내 화풍 목록에서 숨겨요',FEAT]].map(([k,t,c,l])=>
+   `<fieldset><legend>${t}<span class="cap">${c}</span></legend><div class="chips${l===FEAT?'':' desc'}">${l.map(x=>`<button data-st="${k}" data-x="${x}" aria-pressed="${S.style[k].includes(x)}">${x}${l===FEAT?'':`<small>${DESC[x]}</small>`}</button>`).join('')}</div></fieldset>`).join('');
   const f=$('#pFace')?.value||S.style.face[0],q=$('#pPaint')?.value||S.style.paint[0];
-  $('#folio').innerHTML=`<div class="ctl"><select id="pFace" aria-label="샘플 그림체">${opts(FACE,f)}</select><select id="pPaint" aria-label="샘플 채색" style="margin-left:0">${opts(PAINT,q)}</select><button id="addW"${S.folio.length>=6?' disabled':''}>${S.folio.length>=6?'샘플은 6장까지예요':'샘플 올리기'}</button></div>`
+  $('#folio').innerHTML=`<div class="ctl"><select id="pFace" aria-label="샘플 등신">${opts(FACE,f)}</select><select id="pPaint" aria-label="샘플 채색" style="margin-left:0">${opts(PAINT,q)}</select><button id="addW"${S.folio.length>=6?' disabled':''}>${S.folio.length>=6?'샘플은 6장까지예요':'샘플 올리기'}</button></div>`
    +(ws.length?`<div class="grid">${ws.slice(0,12).map(w=>`<article class="work"><div class="pic"><img src="${w.thumb}" alt="${w.face?esc(w.face):''} 그림"></div><h3 style="margin-top:8px">${w.face?`${esc(w.face)} · ${esc(w.paint)}`:esc(w.title)}</h3>${w.k[0]==='f'?`<button data-del="${w.id}" id="del${w.id}" style="margin-top:6px">샘플 지우기</button>`:`<p class="cap">${esc(w.nick)} 님 의뢰</p>`}</article>`).join('')}</div>`
    :'<p class="empty">아직 그림이 없어요. 샘플이 있으면 손님이 더 잘 뽑아 줘요.</p>');
   $('#rvSum').innerHTML=av?`<span class="stars">★</span> <b>${av.toFixed(1)}</b> (${S.done.length})`:'';
@@ -585,7 +616,7 @@ function renderBoard(){
   h+=`<div class="sect">${['전체',...SECTS].map(s=>`<button data-sect="${s}" aria-pressed="${ui.sect===s}">${s}<small>${s==='전체'?pool.length:pool.filter(x=>x.genre===s).length}</small></button>`).join('')}</div>
    <div class="ctl">${hasStyle()?`<button class="sw" role="switch" id="mine" aria-checked="${ui.mine}">내 화풍만 보기</button>`:''}<button id="refresh">새 글 불러오기</button><select id="sort" aria-label="정렬">${Object.entries(SORT).map(([k,v])=>`<option value="${k}"${k===ui.sort?' selected':''}>${v[0]}</option>`).join('')}</select></div>`;
   h+=l.length?`<div class="grid">${l.map(x=>`<button class="post" data-post="${x.id}">${postPic(x,`${x.newbie?'<span class="badge">신입 환영</span>':''}${hasStyle()&&fits(x)&&!mine?'<span class="badge fit r">내 화풍</span>':''}`)}<h3>${esc(x.title)}</h3>
-    <span class="price">${fmt(x.lo)}~${fmt(x.hi)}P</span><span class="tags"><span>${x.face}</span><span>${x.paint===ANY?'채색 자유':x.paint}</span><span>${x.days}일 안</span></span><span class="cap">${ago(x.at)} · 지원 ${cntOf(x)}명</span></button>`).join('')}</div>`
+    <span class="price">${fmt(x.lo)}~${fmt(x.hi)}P</span><span class="tags"><span>${x.face}</span><span>${x.comp}</span><span>${x.paint===ANY?'채색 자유':x.paint}</span>${(x.tags||[]).map(t=>`<span>${t}</span>`).join('')}<span>${x.days}일 안</span></span><span class="cap">${ago(x.at)} · 지원 ${cntOf(x)}명</span></button>`).join('')}</div>`
    :`<div class="empty"><p>이 섹션에는 지금 맞는 글이 없어요.</p><p style="margin-top:12px">${mine?'<button id="showAll">모든 화풍 보기</button>':'<button id="refresh2">새 글 불러오기</button>'}</p></div>`;
   box.innerHTML=h;
 }
@@ -719,7 +750,7 @@ function readSave(text){
   const j=JSON.parse(text);if(j?.app!==APP||!j.s||typeof j.s!=='object')throw 0;
   const n=upgrade(clean(j.s)),base=fresh();
   for(const k in base)if(Array.isArray(base[k])?!Array.isArray(n[k]):typeof base[k]==='number'&&typeof n[k]!=='number')throw 0;
-  const st=n.style||{};n.style=Object.fromEntries([['face',FACE],['paint',PAINT],['good',FEAT],['no',FEAT]].map(([k,l])=>[k,l.filter(x=>Array.isArray(st[k])&&st[k].includes(x))]));
+  const st=n.style||{};n.style=Object.fromEntries([['face',FACE],['paint',PAINT],['tag',TAGS],['good',FEAT],['no',FEAT]].map(([k,l])=>[k,l.filter(x=>Array.isArray(st[k])&&st[k].includes(x))]));
   return n;
 }
 function askLoad(text){
