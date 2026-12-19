@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>그림 커미션 작업실</title>
-<meta name="claude:search" content="그림 커미션 작가 체험 게임입니다. 내 화풍을 체크하면 손님들의 구해요 게시판에서 맞는 글이 먼저 보이고, 금액과 기간을 적어 지원하거나 바로 의뢰를 시작할 수 있습니다. 시작되면 의뢰 기간이 시작되고, 외부에서 그린 완성본을 올리면 별점 후기와 포인트를 받습니다. 흰 바탕에 분홍 포인트의 커미션 플랫폼 시뮬레이터.">
+<meta name="claude:search" content="그림 커미션 작가 체험 게임입니다. 내 화풍을 체크하면 손님들의 구해요 게시판에서 맞는 글이 먼저 보이고, 금액과 기간을 적어 지원하면 손님이 작가를 고릅니다. 선정되면 의뢰 기간이 시작되고, 외부에서 그린 완성본을 올리면 별점 후기와 포인트를 받습니다. 흰 바탕에 분홍 포인트의 커미션 플랫폼 시뮬레이터.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@400;600;800&display=swap">
 <style>
@@ -114,12 +114,11 @@ input[type=number]{width:100%;min-height:44px;padding:10px 12px;border:1px solid
 .chk small{display:block;font-size:14px;color:var(--sub)}.chk .ok{color:var(--ok)}
 .aib{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:14px 16px;margin-top:12px}.aib>div:first-child{flex:1 1 260px}.aib .bar{margin-top:8px}
 .quick{display:flex;gap:8px;overflow-x:auto;padding:3px;margin-bottom:8px}.quick button{flex:none;font-size:15px;font-weight:400}
-.mbox>.pic{display:block;height:170px;border-radius:12px;overflow:hidden}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:8;width:min(520px,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
 .toast button{flex:none;background:var(--bg);color:var(--ink)}
 @media(max-width:760px){
  nav{order:3;flex-basis:100%;justify-content:space-between}nav button{padding:0 6px;min-height:46px}#hpts{margin-left:auto}
- .prof{grid-template-columns:72px minmax(0,1fr);gap:14px}.ava{width:72px;height:72px}.pbtn{grid-column:1/-1;flex-flow:row wrap}.pbtn>*{flex:1 1 auto}
+ .prof{grid-template-columns:72px minmax(0,1fr);gap:14px}.ava{width:72px;height:72px}.pbtn{grid-column:1/-1;flex-direction:row}.pbtn>*{flex:1}
  .trade,.det{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}.ctl select{margin-left:0}
  .app{grid-template-columns:84px minmax(0,1fr)}.app>:last-child{grid-column:1/-1}
  .rv{grid-template-columns:88px minmax(0,1fr)}dl div{grid-template-columns:5.5em minmax(0,1fr)}}
@@ -418,22 +417,6 @@ function apply(){
   S.applies.unshift({id:p.id,post:p,price:ap.price,days:ap.days,msg:ap.msg.trim(),p:o.p,bad:o.L.filter(x=>x[1]<-.04).sort((a,b)=>a[1]-b[1])[0]?.[0]||'',at:Date.now(),due:Date.now()+ri(25,70)*1000,state:'wait'});
   S.posts=S.posts.filter(x=>x!==p);ui.open=ui.ap=null;ui.tab='apps';fill();save();renderTop();renderBoard();scrollTo(0,0);
 }
-/* 지원 없이 바로 시작한다. 떨어지지 않는 대신 예산 최저가로 받는다 */
-function startNow(id){
-  const p=S.posts.find(x=>x.id===id);if(!p)return;
-  if(room()<1){toast('빈 슬롯이 없어요. 거래를 끝내거나 지원을 취소해 주세요.');return}
-  S.trades.push({...p,price:p.lo,minutes:p.days*1440,start:Date.now(),chk:{},log:[{f:'s',text:'의뢰를 바로 시작했어요. 지금부터 의뢰 기간이 시작돼요.'},hello(p)]});
-  S.cur=p.id;S.posts=S.posts.filter(x=>x!==p);ui.open=ui.ap=null;status='';closeModal();fill();save();renderAll();go('trades');
-}
-/* 내 화풍에 맞는 글 하나를 뽑아 보여주고, 확인하면 시작한다 */
-function quickPick(last){
-  if(room()<1){toast('빈 슬롯이 없어요. 거래를 끝내거나 지원을 취소해 주세요.');return}
-  fill();const l=S.posts.filter(x=>fits(x)&&x.id!==last&&x.until>Date.now()),p=R(l);if(!p)return;
-  openModal(`${postPic(p)}<h2 id="mTitle">${esc(p.title)}</h2><p>${esc(p.nick)}${tagsOf(p)}</p><p><b class="price">${fmt(p.lo)}P</b> · 기간 ${p.days}일</p><p class="cap">시작하면 바로 의뢰 기간이 흘러요.</p><div class="row"><button id="qNext">다른 의뢰 보기</button><button class="pri" id="qStart">이 의뢰 시작</button></div>
-   ${sheet(p)}`);
-  const x=$('#mClose');x.textContent='닫기';x.className='';
-  $('#qNext').onclick=()=>{quickPick(p.id);$('#qNext')?.focus({preventScroll:true})};$('#qStart').onclick=()=>startNow(p.id);$('#qStart').focus({preventScroll:true});
-}
 function decide(a){
   const p=a.post;
   if(Math.random()<a.p){
@@ -572,7 +555,7 @@ function renderPage(){
   const n=finished().length,av=avgStars(),lv=n>=25?'인기 작가':n>=12?'중견 작가':n>=4?'신인 작가':'신입 작가',ws=works();
   if(!editing)$('#prof').innerHTML=`${AVA()}
    <div><h2>${esc(S.name)}</h2><p>${esc(S.intro)}</p><div class="nums"><span>${lv}</span><span>평점 <b>${av?av.toFixed(1):'없음'}</b></span><span>완료 <b>${n}</b></span><span>슬롯 <b>${S.trades.length}/${SLOTS}</b></span></div></div>
-   <div class="pbtn"><button class="pri" id="quick">바로 의뢰 받기</button><button id="toBoard">구해요 보러 가기</button><button id="edit">프로필 수정</button></div>`;
+   <div class="pbtn"><button class="pri" id="toBoard">구해요 보러 가기</button><button id="edit">프로필 수정</button></div>`;
   $('#style').innerHTML=(hasStyle()?'':'<p class="note">그림체와 채색을 하나씩 이상 골라 주세요. 그러면 구해요에 맞는 글이 먼저 보여요.</p>')
    +[['face','그림체','여러 개 가능',FACE],['paint','채색','여러 개 가능',PAINT],['good','자신 있는 것','뽑힐 가능성이 올라가요',FEAT],['no','안 받는 것','내 화풍 목록에서 숨겨요',FEAT]].map(([k,t,c,l])=>
    `<fieldset><legend>${t}<span class="cap">${c}</span></legend><div class="chips">${l.map(x=>`<button data-st="${k}" data-x="${x}" aria-pressed="${S.style[k].includes(x)}">${x}</button>`).join('')}</div></fieldset>`).join('');
@@ -600,7 +583,7 @@ function renderBoard(){
   const now=Date.now(),all=S.posts.filter(x=>x.until>now),mine=ui.mine&&hasStyle(),pool=mine?all.filter(fits):all,l=pool.filter(x=>ui.sect==='전체'||x.genre===ui.sect).sort(SORT[ui.sort][1]);
   if(!hasStyle())h+='<div class="note"><span>아직 화풍을 고르지 않아서 모든 글을 보여주고 있어요.</span><button data-style="1">내 화풍 고르기</button></div>';
   h+=`<div class="sect">${['전체',...SECTS].map(s=>`<button data-sect="${s}" aria-pressed="${ui.sect===s}">${s}<small>${s==='전체'?pool.length:pool.filter(x=>x.genre===s).length}</small></button>`).join('')}</div>
-   <div class="ctl">${hasStyle()?`<button class="sw" role="switch" id="mine" aria-checked="${ui.mine}">내 화풍만 보기</button>`:''}<button id="refresh">새 글 불러오기</button><button id="quick2">바로 의뢰 받기</button><select id="sort" aria-label="정렬">${Object.entries(SORT).map(([k,v])=>`<option value="${k}"${k===ui.sort?' selected':''}>${v[0]}</option>`).join('')}</select></div>`;
+   <div class="ctl">${hasStyle()?`<button class="sw" role="switch" id="mine" aria-checked="${ui.mine}">내 화풍만 보기</button>`:''}<button id="refresh">새 글 불러오기</button><select id="sort" aria-label="정렬">${Object.entries(SORT).map(([k,v])=>`<option value="${k}"${k===ui.sort?' selected':''}>${v[0]}</option>`).join('')}</select></div>`;
   h+=l.length?`<div class="grid">${l.map(x=>`<button class="post" data-post="${x.id}">${postPic(x,`${x.newbie?'<span class="badge">신입 환영</span>':''}${hasStyle()&&fits(x)&&!mine?'<span class="badge fit r">내 화풍</span>':''}`)}<h3>${esc(x.title)}</h3>
     <span class="price">${fmt(x.lo)}~${fmt(x.hi)}P</span><span class="tags"><span>${x.face}</span><span>${x.paint===ANY?'채색 자유':x.paint}</span><span>${x.days}일 안</span></span><span class="cap">${ago(x.at)} · 지원 ${cntOf(x)}명</span></button>`).join('')}</div>`
    :`<div class="empty"><p>이 섹션에는 지금 맞는 글이 없어요.</p><p style="margin-top:12px">${mine?'<button id="showAll">모든 화풍 보기</button>':'<button id="refresh2">새 글 불러오기</button>'}</p></div>`;
@@ -613,8 +596,7 @@ function detail(p){
    <form class="apply" id="apply"><h2>지원하기</h2><div class="two"><div><label for="aPrice">받을 금액 (P)</label><input type="number" id="aPrice" min="500" max="1000000" step="500" value="${esc(ap.price)}"></div><div><label for="aDays">작업 기간 (일)</label><input type="number" id="aDays" min="1" max="60" value="${esc(ap.days)}"></div></div>
    <div><label for="aMsg">손님에게 남길 말</label><textarea id="aMsg" rows="4" maxlength="300">${esc(ap.msg)}</textarea><p class="cap">캐릭터 이름이나 의상을 언급하면 더 눈여겨봐요.</p></div>
    <div><label>보여줄 샘플</label>${ws.length?`<div class="pickw">${ws.map(w=>`<button type="button" data-smp="${w.k}" aria-pressed="${ap.sample===w.k}"><img src="${w.thumb}" alt="${esc(w.face||w.title||'')} 샘플"></button>`).join('')}</div>`:'<p class="cap">내 페이지의 포트폴리오에 샘플을 올리면 여기서 고를 수 있어요.</p>'}</div>
-   <div class="odds" id="odds" aria-live="polite"></div><button class="pri" id="send"></button>
-   <button type="button" id="now"${r<1?' disabled':''}>지원 없이 바로 시작 · ${fmt(p.lo)}P</button><p class="cap">바로 시작하면 떨어질 일이 없는 대신 예산 중 가장 낮은 금액으로 받아요. 기간은 ${p.days}일이에요.</p></form></div>`;
+   <div class="odds" id="odds" aria-live="polite"></div><button class="pri" id="send"></button></form></div>`;
 }
 function drawOdds(){
   const p=S.posts.find(x=>x.id===ui.open);if(!p||!$('#odds'))return;
@@ -629,7 +611,7 @@ function closePost(){ui.open=ui.ap=null;renderBoard()}
 function chatEnd(){const c=$('#chat');if(c)c.scrollTop=c.scrollHeight}
 function renderTrades(){
   const a=cur();
-  if(!a){$('#trades').innerHTML='<div class="empty"><p>진행 중인 거래가 없어요.</p><p style="margin-top:12px"><button class="pri" data-go="quick">바로 의뢰 받기</button> <button data-go="requests">구해요 보러 가기</button></p></div>';return}
+  if(!a){$('#trades').innerHTML='<div class="empty"><p>진행 중인 거래가 없어요.</p><p style="margin-top:12px"><button class="pri" data-go="requests">구해요 보러 가기</button></p></div>';return}
   const p=pics.get(a.id),st=p?2:a.rough?2:1,dis=busy?' disabled':'';
   $('#trades').innerHTML=`<div class="trade"><div class="tl">${S.trades.map(t=>`<button data-cur="${t.id}"${t===a?' aria-current="true"':''}${dis}><b>${esc(t.nick)}</b><br>${esc(t.genre)} · <span data-dd="${t.id}"></span></button>`).join('')}</div>
   <div><h3>${esc(a.nick)} 님${tagsOf(a)}</h3><p>${esc(a.genre)} · ${a.comp} ${a.n}인 · <b>${fmt(a.price)}P</b></p>
@@ -675,7 +657,6 @@ function twice(b,warn,run){const k=b.id;if(Date.now()-(armed[k]||0)<3000){armed[
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1)||'page';if(h!==view)go(h)});
 $('#v-page').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='quick'){quickPick();return}
   if(b.id==='toBoard'){go('requests');return}
   if(b.id==='addW'){fileFor='folio';$('#file').click();return}
   if(b.dataset.del){twice(b,'한 번 더 누르면 삭제',()=>{S.folio=S.folio.filter(w=>w.id!==+b.dataset.del);save();renderPage()});return}
@@ -692,8 +673,6 @@ $('#v-requests').onclick=e=>{const b=e.target.closest('button');if(!b)return;con
   else if(d.style)go('page');
   else if(d.undo){const a=S.applies.find(x=>x.id===+d.undo);if(a?.state==='wait'){S.applies=S.applies.filter(x=>x!==a);S.posts.unshift(a.post);save();renderTop();renderBoard()}}
   else if(b.id==='send')return;
-  else if(b.id==='now')startNow(ui.open);
-  else if(b.id==='quick2')quickPick();
   else{let f='';
     if(d.tab){ui.tab=d.tab;f=`[data-tab="${d.tab}"]`}else if(d.sect){ui.sect=d.sect;f=`[data-sect="${d.sect}"]`}
     else if(b.id==='mine'){ui.mine=!ui.mine;f='#mine'}else if(b.id==='showAll')ui.mine=false;
@@ -705,7 +684,7 @@ $('#v-requests').onsubmit=e=>{e.preventDefault();apply()};
 $('#toast').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#toast').hidden=true;
   if(b.dataset.to==='trades'){S.cur=+b.dataset.id;renderTrades();go('trades')}else{ui.tab='apps';ui.open=ui.ap=null;renderBoard();go('requests')}};
 $('#trades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=cur();
-  if(b.dataset.go==='quick')quickPick();else if(b.dataset.go)go(b.dataset.go);
+  if(b.dataset.go)go(b.dataset.go);
   else if(b.dataset.cur){S.cur=+b.dataset.cur;status='';save();renderTrades()}
   else if(b.dataset.q)talk(TALK[b.dataset.q]);
   else if(b.id==='pick'){fileFor='trade';$('#file').click()}
